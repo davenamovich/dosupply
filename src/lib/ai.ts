@@ -1,30 +1,11 @@
 /**
- * Shared grounding context for every generation call.
- * Facts below were verified from DO Supply's own first-party sources
- * (official LinkedIn company page + SilkRoad job postings, 2026-10-29).
- * The marketing specialist candidate uses the same verified facts so the
- * demo never invents specifications, compatibility claims or availability.
+ * Grounding context is per-company now: see companyContext() in
+ * "@/lib/company". DO_SUPPLY_CONTEXT remains only as the example preset's
+ * context for any caller that has not been threaded a profile yet.
  */
-export const DO_SUPPLY_CONTEXT = `
-COMPANY GROUNDING (verified, use exactly — do not invent beyond this):
-- DO Supply, LLC is a global supplier of replacement parts for industrial automation equipment: buying, selling, testing, repairing, refurbishing and calibrating components.
-- Tagline / positioning: "Your Source for Need-it-Now Automation Parts." They emphasize speed, expert support and reliability for critical operations.
-- Founded 2015. HQ: 6305 Lake Wheeler Rd, Raleigh, NC. Marketing office: 1652 Old Apex Rd, Cary, NC. Privately held, 11-50 employees.
-- Product categories: PLCs, HMIs (operator terminals), AC/DC/servo drives and VFDs, motors, power supplies, industrial circuit boards, robotics and related control devices.
-- Verified manufacturer platforms they specialize in: Allen-Bradley ControlLogix, Allen-Bradley CompactLogix, Allen-Bradley PowerFlex drives, Allen-Bradley PanelView HMI terminals, Allen-Bradley SLC 500 (legacy migration), Eaton PanelMate. These are platform/series names, NOT specific SKUs.
-- Customers: manufacturers and maintenance teams worldwide who need parts fast to keep lines running and minimize downtime.
-- Channels they market on: LinkedIn, Facebook, Instagram, X, YouTube, email, website blog (dosupply.com/tech), Google Business Profile and Review.io reviews.
+import { companyContext, DO_SUPPLY_PROFILE } from "@/lib/company";
 
-BRAND VOICE:
-- Confident, technical, plain-spoken. Talks like a knowledgeable parts specialist, not a generic AI.
-- Speed and downtime-urgency matter: "need-it-now", "keep your line running", "minimize downtime".
-- Expert but never hypey. No exclamation mark spam. No invented specs, pricing, compatibility or availability claims.
-
-HARD RULES (violating these fails the demo):
-- NEVER invent technical specifications, part numbers, certifications, compatibility claims, prices or stock availability.
-- NEVER invent customer names, testimonials or statistics presented as real.
-- When writing marketing copy, speak AS DO Supply's marketing voice; the reader is an industrial buyer or maintenance engineer.
-`;
+export const DO_SUPPLY_CONTEXT = companyContext(DO_SUPPLY_PROFILE);
 
 export const JSON_ONLY_INSTRUCTION =
   "Respond with a single valid JSON object only. No markdown fences, no commentary before or after. Every string you output must be finished content (not placeholders like '...').";

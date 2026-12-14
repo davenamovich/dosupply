@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { storedCompany, useCompany } from "@/components/company/company-provider";
+import { exampleTopics } from "@/lib/demo-content";
+import type { CompanyProfile } from "@/lib/company";
 
 /* ------------------------------------------------------------------ */
 /* MCP status (single source of truth, polled)                         */
@@ -120,6 +123,12 @@ export async function postJson<T>(
   url: string,
   body: unknown
 ): Promise<{ ok: boolean; status: number; data: T & { error?: string; code?: string } }> {
+  // Attach the active company profile so every generation surface works for
+  // the company picked in the switcher, not just the deployment default.
+  const company = storedCompany();
+  if (company && body && typeof body === "object" && !("company" in (body as object))) {
+    body = { ...(body as object), company };
+  }
   try {
     const res = await fetch(url, {
       method: "POST",
@@ -157,4 +166,32 @@ export async function postJson<T>(
       },
     };
   }
+}
+
+/**
+ * A module input seeded from the active company's example topics. When the
+ * company switches, the seed follows — a module must never keep suggesting
+ * the previous company's products.
+ */
+export function useExampleInput(
+  index = 0,
+  format: (example: string, company: CompanyProfile) => string = (example) => example
+) {
+  const { company } = useCompany();
+  const examples = exampleTopics(company);
+  const formatRef = useRef(format);
+  formatRef.current = format;
+  const seed = (c: CompanyProfile) => {
+    const list = exampleTopics(c);
+    return formatRef.current(list[index] ?? list[0] ?? "", c);
+  };
+  const [input, setInput] = useState(() => seed(company));
+  const companyId = useRef(company.id);
+  useEffect(() => {
+    if (companyId.current !== company.id) {
+      companyId.current = company.id;
+      setInput(seed(company));
+    }
+  }, [company, index]);
+  return { company, examples, input, setInput };
 }

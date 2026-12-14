@@ -118,7 +118,7 @@ export default function Dashboard() {
             Alerts: {mode?.alerts === "telegram" ? "Telegram (live)" : "Telegram (simulated)"}
           </span>
           <span className="flex items-center gap-1.5 rounded-full border border-white/10 bg-[#12151b] px-3 py-1 font-medium">
-            Inventory: {mode?.inventory === "demo" ? "Simulated" : mode?.inventory} {mode?.inventory === "demo" && <DemoBadge />}
+            Inventory: {mode?.inventory === "demo" ? "Simulated" : mode?.inventory === "none" ? "No catalog connected" : mode?.inventory} {mode?.inventory === "demo" && <DemoBadge />}
           </span>
           <a href={ALERT_GROUP_URL} target="_blank" rel="noreferrer" className="font-semibold text-teal-300 hover:underline">
             Join alert group

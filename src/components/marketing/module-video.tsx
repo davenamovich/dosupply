@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { VideoScriptOutput } from "@/app/api/generate/route";
-import { VIDEO_FORMATS, VERIFIED_PRODUCT_EXAMPLES } from "@/lib/demo-content";
-import { postJson, ProvenanceBadge } from "./shared";
+import { VIDEO_FORMATS } from "@/lib/demo-content";
+import { postJson, ProvenanceBadge, useExampleInput } from "./shared";
 import { Clapperboard, RefreshCw, AudioLines, ExternalLink, Terminal } from "lucide-react";
 
 type AudioJob = {
@@ -39,7 +39,7 @@ function Waveform({ active }: { active: boolean }) {
 
 export default function ModuleVideo() {
   const [formatId, setFormatId] = useState<string>("spotlight30");
-  const [input, setInput] = useState("Allen-Bradley PanelView HMI terminals");
+  const { examples, input, setInput } = useExampleInput(3);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [script, setScript] = useState<VideoScriptOutput | null>(null);
@@ -149,7 +149,7 @@ export default function ModuleVideo() {
               className="border-white/10 bg-black/40 text-zinc-100 placeholder:text-zinc-600 focus-visible:ring-amber-400/50"
             />
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {VERIFIED_PRODUCT_EXAMPLES.slice(2, 6).map((ex) => (
+              {examples.slice(2, 6).map((ex) => (
                 <button
                   key={ex}
                   onClick={() => setInput(ex)}

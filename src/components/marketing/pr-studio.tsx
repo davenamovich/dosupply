@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { postJson, McpStatusPill } from "./shared";
+import { postJson, McpStatusPill, useExampleInput } from "./shared";
 import PhonePlayer, { loadStudioPhone, type PhoneContent } from "./phone-player";
 import RenderProgress from "./render-progress";
 import {
@@ -474,7 +474,7 @@ function CreativeTab({
   mcpLive: boolean;
   request?: { input: string; nonce: number } | null;
 }) {
-  const [input, setInput] = useState("PanelView Plus 1000 HMI terminals just restocked");
+  const { input, setInput } = useExampleInput(3, (ex, c) => (c.id === "dosupply" ? "PanelView Plus 1000 HMI terminals just restocked" : `${ex} — now available from ${c.name}`));
   const [format, setFormat] = useState("carousel");
   const [kind, setKind] = useState<"creative" | "shop">("creative");
   const [loading, setLoading] = useState(false);
@@ -712,7 +712,7 @@ function CreativeTab({
 /* ================================================================== */
 
 function MultilangTab({ mcpLive }: { mcpLive: boolean }) {
-  const [input, setInput] = useState("DO Supply: hard-to-find automation parts, shipped fast");
+  const { input, setInput } = useExampleInput(2, (ex, c) => `${c.name}: ${ex}${c.tagline ? ` — ${c.tagline}` : ""}`);
   const [format, setFormat] = useState("image");
   const [langs, setLangs] = useState<string[]>(["English", "Spanish", "German"]);
   const [loading, setLoading] = useState(false);
@@ -936,8 +936,10 @@ function VideoTab({
   mcpLive: boolean;
   request?: { topic: string; nonce: number } | null;
 }) {
-  const [topic, setTopic] = useState(
-    "Why maintenance teams wait weeks for hard-to-find automation parts — and how DO Supply fixes it"
+  const { input: topic, setInput: setTopic } = useExampleInput(0, (ex, c) =>
+    c.id === "dosupply"
+      ? "Why maintenance teams wait weeks for hard-to-find automation parts — and how DO Supply fixes it"
+      : `Why ${c.audience || "customers"} choose ${c.name} for ${ex}`
   );
   const [shape, setShape] = useState<"mixed" | "ranked">("mixed");
   const [starting, setStarting] = useState(false);
@@ -1167,7 +1169,11 @@ type AudioState = {
 };
 
 function AudioTab({ mcpLive }: { mcpLive: boolean }) {
-  const [topic, setTopic] = useState("Why downtime waits are the real cost of legacy automation parts");
+  const { input: topic, setInput: setTopic } = useExampleInput(1, (ex, c) =>
+    c.id === "dosupply"
+      ? "Why downtime waits are the real cost of legacy automation parts"
+      : `What ${c.audience || "customers"} should know about ${ex}`
+  );
   const [starting, setStarting] = useState(false);
   const [audio, setAudio] = useState<AudioState | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);

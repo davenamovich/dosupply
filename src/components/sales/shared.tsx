@@ -1,8 +1,11 @@
 "use client";
 
 import type { Product } from "@/lib/sales/types";
+import { useCompany } from "@/components/company/company-provider";
 
 export function Brand({ small = false }: { small?: boolean }) {
+  const { company } = useCompany();
+  const initials = company.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   return (
     <div className="flex items-center gap-2.5">
       <span
@@ -10,10 +13,10 @@ export function Brand({ small = false }: { small?: boolean }) {
           small ? "h-8 w-8 text-xs" : "h-10 w-10 text-sm"
         }`}
       >
-        DO
+        {initials}
       </span>
       <span className="leading-tight">
-        <span className="block font-mono text-[12px] font-semibold tracking-[0.2em] text-zinc-100">DO SUPPLY</span>
+        <span className="block font-mono text-[12px] font-semibold tracking-[0.2em] text-zinc-100">{company.name.toUpperCase()}</span>
         <span className="block font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-amber-300">
           Sales Assistant
         </span>

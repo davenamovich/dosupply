@@ -6,6 +6,7 @@ import Image from "next/image";
 import { ChevronDown, Play } from "lucide-react";
 import { TICKER_LINES, PHONE_FEED } from "@/lib/demo-content";
 import { ProvenanceBadge } from "./shared";
+import { useCompany } from "@/components/company/company-provider";
 
 function useCounter(target: number, run: boolean, duration = 1400) {
   const [value, setValue] = useState(0);
@@ -70,9 +71,10 @@ type FeedPost = {
 };
 
 export function PhoneMock({ posts }: { posts: FeedPost[] }) {
+  const { company } = useCompany();
   const doubled = [...posts, ...posts];
   return (
-    <div className="relative mx-auto" aria-label="Simulated DO Supply social feed preview">
+    <div className="relative mx-auto" aria-label="Simulated social feed preview">
       {/* ambient glow */}
       <div className="absolute -inset-16 rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
       <div className="phone-bevel">
@@ -82,7 +84,7 @@ export function PhoneMock({ posts }: { posts: FeedPost[] }) {
           {/* status bar */}
           <div className="relative z-20 flex items-center justify-between px-6 pt-3.5 font-mono text-[9px] text-zinc-400">
             <span>9:41</span>
-            <span className="tracking-widest">DO SUPPLY ENGINE</span>
+            <span className="tracking-widest">{company.name.toUpperCase()} ENGINE</span>
             <span className="flex items-center gap-1">
               <span className="h-1 w-3 rounded-sm border border-zinc-500" />
             </span>
@@ -140,6 +142,7 @@ export function PhoneMock({ posts }: { posts: FeedPost[] }) {
 }
 
 export default function Hero() {
+  const { company } = useCompany();
   const [inView, setInView] = useState(false);
   const [lineIdx, setLineIdx] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
@@ -186,7 +189,7 @@ export default function Hero() {
           <div className="min-w-0">
             <div className="mb-5 flex flex-wrap items-center gap-3">
               <span className="font-mono text-[10px] tracking-[0.3em] uppercase text-zinc-400">
-                DO SUPPLY <span className="text-amber-300">×</span> PLUNDER &amp; RIFFLE
+                {company.name.toUpperCase()} <span className="text-amber-300">×</span> PLUNDER &amp; RIFFLE
               </span>
               <ProvenanceBadge kind="demo">Personalized demonstration</ProvenanceBadge>
             </div>

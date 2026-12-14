@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { addChat, listChats, removeChat, replaceChatId } from "./store";
 import { tg } from "./telegram";
 import type { TelegramChat } from "./types";
+import { serverCompany } from "@/lib/company";
 
 /**
  * Self-service chat connection.
@@ -84,7 +85,7 @@ export async function handleUpdate(u: Update): Promise<string> {
   if (command.toLowerCase() === "stop") {
     if (known) {
       await removeChat(id);
-      await say(id, "Stopped. This chat will no longer get DO Supply lead alerts.");
+      await say(id, `Stopped. This chat will no longer get ${serverCompany().name} lead alerts.`);
       return "disconnected";
     }
     return "ignored";
@@ -92,8 +93,8 @@ export async function handleUpdate(u: Update): Promise<string> {
 
   if (!arg || !same(arg, connectCode())) {
     // Same reply for a missing and a wrong code: reveal nothing.
-    if (!known) await say(id, "This bot sends DO Supply sales alerts. To subscribe, use the Connect link on the DO Supply dashboard.");
-    else await say(id, "This chat already gets DO Supply lead alerts. Send /stop to unsubscribe.");
+    if (!known) await say(id, `This bot sends ${serverCompany().name} sales alerts. To subscribe, use the Connect link on the ${serverCompany().name} dashboard.`);
+    else await say(id, `This chat already gets ${serverCompany().name} lead alerts. Send /stop to unsubscribe.`);
     return "rejected";
   }
 
@@ -103,7 +104,7 @@ export async function handleUpdate(u: Update): Promise<string> {
     title: m.chat.title || m.chat.first_name || m.chat.username,
   };
   await addChat(chat);
-  await say(id, "✅ Connected. DO Supply lead alerts will be sent to this chat. Send /stop to unsubscribe.");
+  await say(id, `✅ Connected. ${serverCompany().name} lead alerts will be sent to this chat. Send /stop to unsubscribe.`);
   return known ? "reconnected" : "connected";
 }
 

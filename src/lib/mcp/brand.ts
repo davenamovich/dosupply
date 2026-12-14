@@ -1,12 +1,16 @@
+import type { CompanyProfile } from "@/lib/company";
+
 /**
- * The brand every engine call is made as. The meme engine exposes the DO
- * Supply bot ("dosupply", #NeedItNow) as a brand key, so creatives are written
- * in its voice instead of the key owner's default house brand.
+ * The brand an engine call is made as, for the active company. A company
+ * with its own engine bot carries the key on its profile (the DO Supply
+ * preset's is "dosupply"); a company without one gets no brand key at all,
+ * so its creatives are never silently written in another company's voice.
  *
- * Override with PLUNDER_RIFFLE_BRAND (any key from list_ad_options).
+ * PLUNDER_RIFFLE_BRAND (any key from list_ad_options) overrides the profile
+ * for deployments pinned to one brand.
  */
-export function engineBrand(): string {
-  return (process.env.PLUNDER_RIFFLE_BRAND || "").trim() || "dosupply";
+export function engineBrand(company?: CompanyProfile): string | undefined {
+  return (process.env.PLUNDER_RIFFLE_BRAND || "").trim() || company?.engineBrand || undefined;
 }
 
 const FILLER = new Set([
@@ -20,7 +24,7 @@ const FILLER = new Set([
  * POWERFLEX 525". Deliberately makes no stock, price or speed claim. The
  * engine allows 2-5 words and 40 characters.
  */
-export function shirtFor(topic: string): string {
+export function shirtFor(topic: string, fallback = "ASK US TODAY"): string {
   const words = topic
     .replace(/[^A-Za-z0-9\s.-]/g, " ")
     .split(/\s+/)
@@ -30,7 +34,7 @@ export function shirtFor(topic: string): string {
     const text = `ASK US ABOUT ${subject}`;
     if (subject && text.length <= 40) return text;
   }
-  return "NEED IT NOW";
+  return fallback;
 }
 
 /**
@@ -42,7 +46,7 @@ export function shirtFor(topic: string): string {
  *   PLUNDER_RIFFLE_VIDEO_OUTFIT     tie | tee (an accessory implies tee)
  *   PLUNDER_RIFFLE_VIDEO_ACCESSORY  fixed shirt text, 2-5 words
  */
-export function videoLook(topic: string): { scene?: string; outfit?: string; accessory?: string } {
+export function videoLook(topic: string, company?: CompanyProfile): { scene?: string; outfit?: string; accessory?: string } {
   const scenes = ["desk", "lounge", "podcast", "news", "stage"];
   const scene = (process.env.PLUNDER_RIFFLE_VIDEO_SCENE || "").trim().toLowerCase();
   const outfit = (process.env.PLUNDER_RIFFLE_VIDEO_OUTFIT || "").trim().toLowerCase();
@@ -50,6 +54,6 @@ export function videoLook(topic: string): { scene?: string; outfit?: string; acc
   return {
     ...(scenes.includes(scene) ? { scene } : {}),
     ...(outfit === "tie" && !fixed ? { outfit } : {}),
-    accessory: fixed || shirtFor(topic),
+    accessory: fixed || shirtFor(topic, company?.id === "dosupply" ? "NEED IT NOW" : "ASK US TODAY"),
   };
 }

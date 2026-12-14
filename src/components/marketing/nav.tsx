@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { McpStatusPill } from "./shared";
 import { Cpu, Menu, X } from "lucide-react";
+import { useCompany } from "@/components/company/company-provider";
+import CompanySwitcher from "@/components/company/company-switcher";
 
 const LINKS = [
   { href: "#command-center", label: "Command Center" },
@@ -32,6 +34,7 @@ function SalesAgentLink({ compact = false, onClick }: { compact?: boolean; onCli
 }
 
 export default function Nav() {
+  const { company } = useCompany();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -56,7 +59,7 @@ export default function Nav() {
             <Cpu className="h-4 w-4 text-amber-300" />
           </span>
           <span className="font-mono text-[11px] font-semibold tracking-[0.24em] text-zinc-200">
-            DO SUPPLY <span className="text-amber-300">×</span> P&amp;R
+            {company.name.toUpperCase()} <span className="text-amber-300">×</span> P&amp;R
           </span>
         </a>
 
@@ -73,6 +76,7 @@ export default function Nav() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
+          <CompanySwitcher />
           <SalesAgentLink />
           <McpStatusPill />
         </div>
@@ -105,7 +109,8 @@ export default function Nav() {
               </a>
             ))}
           </nav>
-          <div className="mt-3 px-3">
+          <div className="mt-3 flex flex-wrap items-center gap-3 px-3">
+            <CompanySwitcher />
             <McpStatusPill />
           </div>
         </div>

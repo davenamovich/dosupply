@@ -1,8 +1,37 @@
-# DO Supply × Plunder & Riffle — AI Marketing Engine
+# Company × Plunder & Riffle — AI Marketing Engine
 
-A demo marketing engine for DO Supply (industrial automation replacement parts). One product or
-topic goes in; social posts, video scripts, email campaigns, SEO copy, review responses and a
-10-format content package come out, all grounded in verified brand facts.
+A demo marketing engine that works for **any company**. One product or topic goes in; social
+posts, video scripts, email campaigns, SEO copy, review responses and a 10-format content
+package come out, all grounded in the active company's own facts. DO Supply (industrial
+automation replacement parts) ships as the built-in example preset, so an unconfigured
+deployment behaves exactly as the original demo did.
+
+## Working for another company
+
+The active company is a **profile** (`src/lib/company.ts`): name, tagline, industry,
+description, website, location, offerings, audience, voice, differentiators, channels, offer
+line, what the sales agent helps people find (`itemNoun`), and an optional P&R engine brand
+key. Every surface reads it — generation prompts, P&R creatives/multilanguage/audio/video,
+web-research queries, page branding, module example topics, and the sales agent's greeting,
+catalog and lead alerts. Nothing about DO Supply leaks into another company's output: its
+verified facts, demo catalog, sample scenarios and outlook deck are preset-only, and a
+company without an engine brand key gets creatives with no brand key rather than DO Supply's.
+
+Two ways to set the company:
+
+1. **In the app** — click the company name in the nav ("switch"). Pick the DO Supply example,
+   start blank, or edit the facts. The pick is saved in that browser and attached to every
+   API call, so switching companies needs no redeploy.
+2. **Per deployment** — set `COMPANY_NAME` plus whichever `COMPANY_*` variables apply (see
+   `.env.example`), or a whole profile as `COMPANY_PROFILE_JSON`. This becomes the default
+   for every visitor; a visitor's in-app pick still wins for their browser. `GET /api/company`
+   returns the deployment default and the presets.
+
+Only facts stated in the profile are presented as facts. A thin profile produces copy written
+from the topic and positioning alone — the engine is instructed never to invent company
+history, specs, prices, compatibility or availability for any company.
+
+Test the any-company behaviour without a server: `bun run tests/company.ts`.
 
 ## Stack
 
@@ -125,14 +154,17 @@ immediately falls back to that value.
 | `/api/generate` | POST          | Mode-switched content generation (`social`, `video`, `email`, `seo`, `reputation`, `multiplier`). Rate limited per IP. |
 | `/api/research` | GET / POST    | Provider badge; live web search grounding.                   |
 | `/api/keys`     | GET / POST / DELETE | Masked key status; save and clear keys (passcode-gated). |
-| `/api/status`   | GET           | MCP connection, key sources, active research provider.       |
+| `/api/status`   | GET           | MCP connection, key sources, active research provider, company. |
+| `/api/company`  | GET           | Deployment default company profile + built-in presets.       |
 
-## DO Supply Sales Agent (`/sales-agent`)
+## Sales Agent (`/sales-agent`)
 
 A standalone AI sales assistant that works the quote conversation instead of a one-way form: it
 identifies the part, searches inventory, asks only what is missing, saves the lead with the full
 transcript and alerts the sales team on Telegram the moment the lead is qualified. It does not touch
-the DO Supply website or its quote form.
+the company's website or its quote form. The greeting, starters and questions follow the
+active company's profile (a roofing company is asked about services, not part numbers), and
+leads are stamped with the company they belong to.
 
 | URL                       | What it is                                                            |
 | ------------------------- | --------------------------------------------------------------------- |
@@ -157,9 +189,12 @@ has one webhook. `/stop` unsubscribes, and removing the bot or upgrading a group
 Alerts go to every connected chat plus `TELEGRAM_CHAT_ID` if set. **Send test alert** reports what
 is wrong in plain words. Test without Telegram: `bun run tests/telegram-connect.ts`.
 
-**Inventory.** Providers are tried in order: `DOSUPPLY_CATALOG_API_URL` (live; the only one treated
-as verified), a database hook, `INVENTORY_CSV_PATH`, then built-in **DEMO DATA**. Prices, quantities
-and compatibility are never invented; the demo catalog carries no prices.
+**Inventory.** Providers are tried in order: `CATALOG_API_URL` (live; the only one treated as
+verified; legacy `DOSUPPLY_CATALOG_API_URL` still honoured), a database hook,
+`INVENTORY_CSV_PATH`, then built-in **DEMO DATA** — for the DO Supply preset only. Another
+company with no catalog connected gets an honest no-match and a quote request, never DO
+Supply's sample parts. Prices, quantities and compatibility are never invented; the demo
+catalog carries no prices.
 
 **Storage.** Leads live in `db/sales-leads.json` (gitignored). That is fine for a demo, but the
 filesystem is ephemeral on Railway, so swap `store.ts` for a database before relying on it.

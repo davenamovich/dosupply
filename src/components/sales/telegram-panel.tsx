@@ -128,7 +128,7 @@ export default function TelegramPanel({ passcode }: { passcode: string }) {
                 </button>
                 {state.webhook?.url && !webhookOn && (
                   <p className="mt-1.5 text-[11px] text-amber-200/80">
-                    This bot's webhook points somewhere else ({state.webhook.url}). Turning this on replaces it, so use a bot that is only for DO Supply alerts.
+                    This bot's webhook points somewhere else ({state.webhook.url}). Turning this on replaces it, so use a bot that is only for these lead alerts.
                   </p>
                 )}
               </div>

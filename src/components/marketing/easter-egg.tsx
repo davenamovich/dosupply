@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { DATA_MONETIZATION_OPPORTUNITIES } from "@/lib/demo-content";
 import { ProvenanceBadge } from "./shared";
+import { useCompany } from "@/components/company/company-provider";
+import { isPreset } from "@/lib/company";
 
 const ICONS: Record<string, React.ElementType> = {
   database: Database,
@@ -33,6 +35,7 @@ const PIPELINE = [
 ];
 
 export default function EasterEgg() {
+  const { company } = useCompany();
   const [open, setOpen] = useState(false);
   const [hintSeen, setHintSeen] = useState(false);
 
@@ -48,6 +51,10 @@ export default function EasterEgg() {
       document.body.style.overflow = "";
     };
   }, [open]);
+
+  // This concept was written for the DO Supply example specifically; it is
+  // not presented as another company's opportunity.
+  if (!isPreset(company)) return null;
 
   return (
     <>

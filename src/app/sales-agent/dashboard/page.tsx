@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Dashboard from "@/components/sales/dashboard";
+import { serverCompany } from "@/lib/company";
 
-export const metadata: Metadata = { title: "DO Supply Sales Dashboard" };
+export function generateMetadata(): Metadata {
+  return { title: `${serverCompany().name} Sales Dashboard` };
+}
 
 export default function DashboardPage() {
   return (

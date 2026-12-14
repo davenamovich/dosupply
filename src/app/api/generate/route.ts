@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  DO_SUPPLY_CONTEXT,
   JSON_ONLY_INSTRUCTION,
   chat,
   parseJsonLoose,
@@ -9,6 +8,13 @@ import {
   globalLimit,
   rateLimit,
 } from "@/lib/ai";
+import {
+  companyContext,
+  companyLabel,
+  resolveCompany,
+  websiteHost,
+  type CompanyProfile,
+} from "@/lib/company";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -74,11 +80,11 @@ export type MultiplierOutput = {
   carousel: string[];
 };
 
-const BRAND_RULES = `
+const brandRules = (company: CompanyProfile) => `
 Integrity rules:
 - Never invent technical specifications, part numbers, prices, certifications, compatibility or stock availability.
-- If a spec-like detail is needed, write around it generically (e.g. "tested before it ships", "right series for your line").
-- Keep DO Supply's voice: expert, fast, plain-spoken, technically fluent, zero hype.
+- If a spec-like detail is needed, write around it generically instead of inventing a number.
+- Keep ${company.name}'s voice: ${company.voice}
 `;
 
 /* ------------------------------------------------------------------ */
@@ -104,6 +110,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
+  const company = resolveCompany(body.company);
   const mode = String(body.mode || "");
   const input = String(body.input || "").slice(0, 400);
   const platform = String(body.platform || "");
@@ -122,28 +129,28 @@ export async function POST(req: NextRequest) {
     let data: unknown;
     switch (mode) {
       case "social":
-        data = await genSocial(input, platform, theme);
+        data = await genSocial(company, input, platform, theme);
         break;
       case "video":
-        data = await genVideo(input, format);
+        data = await genVideo(company, input, format);
         break;
       case "email":
-        data = await genEmail(input, campaign);
+        data = await genEmail(company, input, campaign);
         break;
       case "seo":
-        data = await genSeo(input, facts);
+        data = await genSeo(company, input, facts);
         break;
       case "reputation":
-        data = await genReputation(review);
+        data = await genReputation(company, review);
         break;
       case "multiplier":
       case "package":
-        data = await genMultiplier(input);
+        data = await genMultiplier(company, input);
         break;
       default:
         return NextResponse.json({ error: `Unknown mode "${mode}".` }, { status: 400 });
     }
-    return NextResponse.json({ mode, data, generatedAt: new Date().toISOString() });
+    return NextResponse.json({ mode, company: company.name, data, generatedAt: new Date().toISOString() });
   } catch (err) {
     console.error("[generate] mode failed:", mode, err);
     return NextResponse.json(
@@ -163,13 +170,14 @@ export async function POST(req: NextRequest) {
 /* ------------------------------------------------------------------ */
 
 async function genSocial(
+  company: CompanyProfile,
   input: string,
   platform: string,
   theme: string
 ): Promise<PlatformOutput> {
   const platformSpecs: Record<string, string> = {
     linkedin:
-      "LinkedIn: professional tone for plant managers, controls engineers, procurement. 2-3 short paragraphs, insight-first, line breaks for readability. Hashtag limit: 4.",
+      `LinkedIn: professional tone for ${company.audience || "the company's customers"}. 2-3 short paragraphs, insight-first, line breaks for readability. Hashtag limit: 4.`,
     facebook:
       "Facebook: warmer, community tone. Short paragraphs, relatable hook, one emoji max. Hashtag limit: 3.",
     instagram:
@@ -182,9 +190,9 @@ async function genSocial(
 
   const spec = platformSpecs[platform] || platformSpecs.linkedin;
 
-  const sys = `You are the AI content engine for DO Supply (industrial automation replacement parts, "need-it-now" positioning).
-${DO_SUPPLY_CONTEXT}
-${BRAND_RULES}
+  const sys = `You are the AI content engine for ${companyLabel(company)}.
+${companyContext(company)}
+${brandRules(company)}
 Theme: "${theme || "Product spotlight"}".
 Platform format: ${spec}
 Output JSON shape:
@@ -203,10 +211,10 @@ ${JSON_ONLY_INSTRUCTION}`;
   };
 }
 
-async function genVideo(input: string, format: string): Promise<VideoScriptOutput> {
+async function genVideo(company: CompanyProfile, input: string, format: string): Promise<VideoScriptOutput> {
   const formatSpecs: Record<string, string> = {
     spotlight30: "30-second product spotlight. 4 scenes. Conversion-focused.",
-    edu60: "60-second educational video teaching one automation concept. 5 scenes.",
+    edu60: `60-second educational video teaching one concept from ${company.industry || "the company's field"}. 5 scenes.`,
     faq: "45-second customer FAQ video answering ONE common question. 4 scenes.",
     explainer:
       "6-minute YouTube explainer. Write 6 chapter scenes (chapter titles in visual field). Deep but accessible.",
@@ -217,11 +225,11 @@ async function genVideo(input: string, format: string): Promise<VideoScriptOutpu
   };
   const spec = formatSpecs[format] || formatSpecs.spotlight30;
 
-  const sys = `You are a video producer and scriptwriter for DO Supply (industrial automation replacement parts).
-${DO_SUPPLY_CONTEXT}
-${BRAND_RULES}
+  const sys = `You are a video producer and scriptwriter for ${companyLabel(company)}.
+${companyContext(company)}
+${brandRules(company)}
 Format: ${spec}
-Cinematic production style: every scene needs (a) a voiceover line that sounds like a knowledgeable human, (b) a visual direction referencing generic industrial b-roll (control cabinets, HMI closeups, drive panels, repair bench, warehouse) — never reference fake on-screen specs.
+Cinematic production style: every scene needs (a) a voiceover line that sounds like a knowledgeable human, (b) a visual direction referencing generic b-roll from the company's world (${company.offerings || company.industry || "its products and people at work"}) — never reference fake on-screen specs.
 Output JSON shape:
 {"title": string (max 70 chars), "logline": string (one sentence), "scenes": [{"time": string like "0:00-0:08", "vo": string (the voiceover line), "visual": string (b-roll/on-screen direction)}], "narration": string (the full voiceover read as one continuous paragraph)}
 ${JSON_ONLY_INSTRUCTION}`;
@@ -236,24 +244,23 @@ ${JSON_ONLY_INSTRUCTION}`;
   };
 }
 
-async function genEmail(input: string, campaign: string): Promise<EmailOutput> {
+async function genEmail(company: CompanyProfile, input: string, campaign: string): Promise<EmailOutput> {
   const campaignSpecs: Record<string, string> = {
     announcement:
       "Product announcement: introduce a platform/series being highlighted. Educate first, sell second.",
     reengagement:
       "Customer re-engagement: warm, respectful win-back for buyers inactive 90+ days. Lead with value, not guilt.",
-    maintenance:
-      "Industrial maintenance education: teach one practical maintenance concept, then connect naturally to how DO Supply helps.",
+    maintenance: `Customer education: teach one practical concept from ${company.industry || "the company's field"}, then connect naturally to how ${company.name} helps.`,
     inventory:
-      "New inventory announcement: urgent, need-it-now tone for hard-to-find components. Never claim specific stock levels — write 'restocked', 'in rotation' etc. without quantities.",
+      "New availability announcement: timely tone for newly available offerings. Never claim specific stock levels or quantities.",
     series:
       "Product education series: this is one email in a nurture series. Reference 'part of an ongoing series' and tease the next topic.",
   };
   const spec = campaignSpecs[campaign] || campaignSpecs.announcement;
 
-  const sys = `You are an email marketing specialist for DO Supply (industrial automation replacement parts).
-${DO_SUPPLY_CONTEXT}
-${BRAND_RULES}
+  const sys = `You are an email marketing specialist for ${companyLabel(company)}.
+${companyContext(company)}
+${brandRules(company)}
 Campaign type: ${spec}
 Output JSON shape:
 {"subjects": [string, string, string] (3 subject line options, max 55 chars each, varied angles), "previewText": string (max 90 chars), "greeting": string (1 line), "paragraphs": [string, string] (2-3 short paragraphs as separate strings), "bullets": [string] (0-3 scannable benefit bullets), "closing": string (1-2 lines sign-off before CTA, written generically not "Best, Dave"), "cta": string (button label, max 28 chars, no URL)}
@@ -268,17 +275,17 @@ ${JSON_ONLY_INSTRUCTION}`;
     paragraphs: Array.isArray(parsed.paragraphs) ? parsed.paragraphs.slice(0, 3) : [],
     bullets: Array.isArray(parsed.bullets) ? parsed.bullets.slice(0, 3) : [],
     closing: parsed.closing || "Talk soon,",
-    cta: parsed.cta || "Browse the Catalog",
+    cta: parsed.cta || "Learn More",
   };
 }
 
-async function genSeo(input: string, facts = ""): Promise<SeoOutput> {
-  const sys = `You are an industrial SEO specialist for DO Supply (industrial automation replacement parts, dosupply.com).
-${DO_SUPPLY_CONTEXT}
-${BRAND_RULES}
-Write for maintenance engineers searching Google. Ground everything in the product's PLATFORM/SERIES level — never invent specific part numbers, firmware versions, or specs.
+async function genSeo(company: CompanyProfile, input: string, facts = ""): Promise<SeoOutput> {
+  const sys = `You are an SEO specialist for ${companyLabel(company)}${websiteHost(company) ? ` (${websiteHost(company)})` : ""}.
+${companyContext(company)}
+${brandRules(company)}
+Write for ${company.audience || "prospective customers"} searching Google. Ground everything in what the profile and the topic actually state — never invent specific part numbers, versions, or specs.
 Output JSON shape:
-{"seoTitle": string (max 60 chars), "metaDescription": string (max 155 chars), "productDescription": string (2 paragraphs, platform-level, honest), "articleOutline": [string] (6-8 H2-style section titles for an educational article), "faqs": [{"q": string, "a": string}] (4 FAQs an engineer would actually search, answers 1-3 sentences), "internalLinks": [{"anchor": string, "target": string}] (3 suggested internal links where target is a generic path like "/category/plc" — descriptive, not fake URLs), "altTexts": [string] (3 image alt texts), "keywords": [string] (6-8 search keywords)}
+{"seoTitle": string (max 60 chars), "metaDescription": string (max 155 chars), "productDescription": string (2 paragraphs, honest, grounded in the profile), "articleOutline": [string] (6-8 H2-style section titles for an educational article), "faqs": [{"q": string, "a": string}] (4 FAQs a customer would actually search, answers 1-3 sentences), "internalLinks": [{"anchor": string, "target": string}] (3 suggested internal links where target is a generic path like "/services" — descriptive, not fake URLs), "altTexts": [string] (3 image alt texts), "keywords": [string] (6-8 search keywords)}
 ${JSON_ONLY_INSTRUCTION}`;
 
   const userMsg = facts.trim()
@@ -298,7 +305,7 @@ ${JSON_ONLY_INSTRUCTION}`;
   };
 }
 
-async function genReputation(review?: {
+async function genReputation(company: CompanyProfile, review?: {
   rating?: number;
   title?: string;
   text?: string;
@@ -306,10 +313,10 @@ async function genReputation(review?: {
   author?: string;
 }): Promise<ReputationOutput> {
   const rv = review || {};
-  const sys = `You are a customer experience specialist drafting responses for DO Supply (industrial automation replacement parts).
-${DO_SUPPLY_CONTEXT}
+  const sys = `You are a customer experience specialist drafting responses for ${companyLabel(company)}.
+${companyContext(company)}
 This is a DEMONSTRATION review (fictional). Rules:
-- Respond as the DO Supply team: grateful, professional, human. Address specifics from the review.
+- Respond as the ${company.name} team: grateful, professional, human. Address specifics from the review.
 - 4-5 stars: warm thanks + reinforce what they valued. 1-3 stars: acknowledge the specific friction, no excuses, describe the concrete internal fix, invite offline follow-up WITHOUT inventing contact details (say "our team will reach out through the platform").
 - Never admit to fake incidents, never promise refunds/timelines, never invent policies.
 Then also analyze the review for recurring-theme opportunities.
@@ -332,10 +339,10 @@ Reviewer role: ${rv.author || "unknown"}`;
   };
 }
 
-async function genMultiplier(input: string): Promise<MultiplierOutput> {
-  const sys = `You are the Content Multiplier: one industrial product input becomes a full 10-format marketing package for DO Supply.
-${DO_SUPPLY_CONTEXT}
-${BRAND_RULES}
+async function genMultiplier(company: CompanyProfile, input: string): Promise<MultiplierOutput> {
+  const sys = `You are the Content Multiplier: one product/topic input becomes a full 10-format marketing package for ${companyLabel(company)}.
+${companyContext(company)}
+${brandRules(company)}
 Output JSON shape (ALL keys required, all strings finished content):
 {
  "linkedin": string (professional post, 3 short paragraphs, line breaks via \\n),
@@ -351,7 +358,7 @@ Output JSON shape (ALL keys required, all strings finished content):
 }
 ${JSON_ONLY_INSTRUCTION}`;
 
-  const text = await chat(sys, `One product input: ${input}`);
+  const text = await chat(sys, `One product/topic input: ${input}`);
   const parsed = parseJsonLoose<MultiplierOutput>(text);
   return {
     linkedin: parsed.linkedin || "",

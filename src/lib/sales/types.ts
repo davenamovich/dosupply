@@ -1,3 +1,5 @@
+import type { CompanyProfile } from "@/lib/company";
+
 export type Availability = "In Stock" | "Limited" | "Lead Time" | "Obsolete / Sourcing";
 
 export type Product = {
@@ -31,7 +33,7 @@ export type LookupResult = {
   products: Product[];
   /** Which provider answered: live-api | database | csv | demo | none. */
   source: string;
-  /** False for anything that is not a live DO Supply system. */
+  /** False for anything that is not the company's live catalog system. */
   verified: boolean;
   checkedAt: string;
 };
@@ -74,6 +76,8 @@ export type AskKey = "part" | "qty" | "condition" | "email" | "identity";
 
 export type Session = {
   id: string;
+  /** The company this conversation is selling for, snapshotted at start. */
+  company?: CompanyProfile;
   createdAt: string;
   updatedAt: string;
   messages: ChatMessage[];
@@ -111,6 +115,9 @@ export type TelegramState = {
 
 export type Lead = {
   id: string;
+  /** Company the lead belongs to (name + profile slug). */
+  company?: string;
+  companyId?: string;
   sessionId: string;
   createdAt: string;
   updatedAt: string;

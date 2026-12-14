@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callMcpTool, mcpKeyConfigured, mcpUrl } from "@/lib/mcp/client";
 import { engineBrand } from "@/lib/mcp/brand";
+import { resolveCompany } from "@/lib/company";
 import { pickVerticalCreative } from "@/lib/vertical-creative";
 import { BUSY_RESPONSE, clientIp, globalLimit, rateLimit } from "@/lib/ai";
 import { bumpStat } from "@/lib/session-stats";
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(BUSY_RESPONSE, { status: 429 });
   }
 
-  let body: { input?: string; direction?: string; kind?: string; format?: string };
+  let body: { input?: string; direction?: string; kind?: string; format?: string; company?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -62,6 +63,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Input is required." }, { status: 400 });
   }
 
+  const company = resolveCompany(body.company);
   const kind = body.kind === "shop" ? "shop" : "creative";
   const format = body.format || "carousel";
 
@@ -80,7 +82,7 @@ export async function POST(req: NextRequest) {
   // Keep `brief` a pure, punchy product statement — the meme writer takes
   // passes on meta-instruction-heavy briefs. Voice/audience guidance goes in
   // the dedicated `audience` param instead.
-  const offer = "Explore tested industrial automation parts at dosupply.com";
+  const offer = company.offer;
 
   const ENGINE_PASS = /couldn't write a good one|no credit used|tap try again/i;
 
@@ -95,17 +97,17 @@ export async function POST(req: NextRequest) {
         input,
         direction:
           body.direction ||
-          "for maintenance teams and plant managers who need parts NOW",
+          `for ${company.audience || "prospective customers"}`,
         creatives: [format],
-        brand: engineBrand(),
+        brand: engineBrand(company),
         includeAssets: true,
       })
     : await callMcpTool<CreativeResult>("generate_ad_creative", {
         brief: input,
-        audience: "plant managers and maintenance engineers — expert, plain-spoken, need-it-now energy",
+        audience: `${company.audience || "prospective customers"} — ${company.voice}`,
         offer,
         format,
-        brand: engineBrand(),
+        brand: engineBrand(company),
         // Page only: the studio phone shows the engine's page, so skip rendering
         // the PNG sizes. They are free to fetch later via /api/mcp/assets.
         includeAssets: false,
@@ -120,10 +122,10 @@ export async function POST(req: NextRequest) {
     console.log("[mcp/creative] engine passed on attempt 1 (no credit used) — retrying once");
     result = await callMcpTool<CreativeResult>("generate_ad_creative", {
       brief: input,
-      audience: "plant managers and maintenance engineers — expert, plain-spoken, need-it-now energy",
+      audience: `${company.audience || "prospective customers"} — ${company.voice}`,
       offer,
       format,
-      brand: engineBrand(),
+      brand: engineBrand(company),
       includeAssets: false,
     });
   }

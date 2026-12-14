@@ -5,14 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmailOutput } from "@/app/api/generate/route";
-import { EMAIL_CAMPAIGNS, VERIFIED_PRODUCT_EXAMPLES } from "@/lib/demo-content";
-import { postJson, ProvenanceBadge } from "./shared";
+import { EMAIL_CAMPAIGNS } from "@/lib/demo-content";
+import { postJson, ProvenanceBadge, useExampleInput } from "./shared";
 import { Mail, RefreshCw, Copy, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function ModuleEmail() {
   const [campaign, setCampaign] = useState<string>("announcement");
-  const [input, setInput] = useState("Allen-Bradley CompactLogix");
+  const { company, examples, input, setInput } = useExampleInput(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<EmailOutput | null>(null);
@@ -76,7 +76,7 @@ export default function ModuleEmail() {
             className="border-white/10 bg-black/40 text-zinc-100 placeholder:text-zinc-600 focus-visible:ring-amber-400/50"
           />
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {VERIFIED_PRODUCT_EXAMPLES.slice(0, 5).map((ex) => (
+            {examples.slice(0, 5).map((ex) => (
               <button
                 key={ex}
                 onClick={() => setInput(ex)}
@@ -166,8 +166,8 @@ export default function ModuleEmail() {
             <div className="overflow-hidden rounded-xl border border-white/10 bg-white text-black">
               <div className="border-b border-black/10 bg-zinc-100 px-4 py-2.5">
                 <div className="flex items-center justify-between text-[11px] text-zinc-600">
-                  <span className="font-semibold text-zinc-800">DO Supply</span>
-                  <span className="font-mono">to: customer@plantco.example</span>
+                  <span className="font-semibold text-zinc-800">{company.name}</span>
+                  <span className="font-mono">to: customer@example.com</span>
                 </div>
                 <p className="mt-0.5 truncate text-sm font-semibold text-zinc-900">
                   {result.subjects[0] || "(subject)"}
