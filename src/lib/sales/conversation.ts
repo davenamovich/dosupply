@@ -136,7 +136,10 @@ export async function loadOrStart(sessionId?: string, company?: CompanyProfile):
   if (sessionId) {
     const { getSession } = await import("./store");
     const found = await getSession(sessionId);
-    if (found) return found;
+    // A session belongs to the company it started with. If the caller
+    // explicitly names a different company, start fresh for that company
+    // rather than answering as the old one. No company named = keep session.
+    if (found && (!company || sessionCompany(found).id === company.id)) return found;
   }
   return (await startSession(company)).session;
 }

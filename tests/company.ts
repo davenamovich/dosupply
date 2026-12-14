@@ -140,5 +140,17 @@ check(
 );
 check("no reply mentions DO Supply", !replies.join("\n").includes("DO Supply"));
 
+// Switching company mid-session starts a fresh session for the new company.
+const presetTurn = await processMessage(undefined, "Find a part", "test", DO_SUPPLY_PROFILE);
+const switched = await processMessage(presetTurn.sessionId, "I need an Allen-Bradley PLC", "test", acme);
+check("company switch starts a new session", switched.sessionId !== presetTurn.sessionId);
+check(
+  "switched session does not answer from the preset demo catalog",
+  !switched.messages.map((m) => m.text).join("\n").includes("demo catalog"),
+  switched.messages.map((m) => m.text).join(" | ")
+);
+const kept = await processMessage(switched.sessionId, "roof replacement", "test");
+check("omitting the company keeps the existing session", kept.sessionId === switched.sessionId);
+
 console.log(failures ? `\n${failures} failure(s)` : "\nAll company checks passed");
 process.exit(failures ? 1 : 0);

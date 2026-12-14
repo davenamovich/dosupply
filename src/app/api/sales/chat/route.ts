@@ -12,15 +12,14 @@ const MAX_LEN = 1500;
 const modes = async (company: CompanyProfile) => ({ inventory: inventoryMode(company), alerts: await alertMode() });
 
 /** The active company profile rides in a header so a plain GET can start a branded session. */
-function companyFromHeader(req: NextRequest): CompanyProfile {
+function companyFromHeader(req: NextRequest): CompanyProfile | null {
   const raw = req.headers.get("x-company-profile");
   if (raw) {
     try {
-      const parsed = normalizeCompany(JSON.parse(Buffer.from(raw, "base64url").toString("utf8")));
-      if (parsed) return parsed;
-    } catch { /* fall through to the deployment default */ }
+      return normalizeCompany(JSON.parse(Buffer.from(raw, "base64url").toString("utf8")));
+    } catch { /* fall through: no explicit company */ }
   }
-  return resolveCompany(undefined);
+  return null;
 }
 
 /** Start a session (or restore one) and return the transcript so far. */
@@ -30,12 +29,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Too many requests. Please wait a moment." }, { status: 429 });
   }
   const wanted = req.nextUrl.searchParams.get("sessionId");
-  const existing = wanted ? await getSession(wanted) : null;
+  const explicit = companyFromHeader(req);
+  const found = wanted ? await getSession(wanted) : null;
+  // An explicitly named different company starts its own session.
+  const existing = found && (!explicit || sessionCompany(found).id === explicit.id) ? found : null;
   // Opening a chat writes a session to disk, so cap how many one address can start.
   if (!existing && !rateLimit(`sales-new:${ip}`, 40, 3_600_000)) {
     return NextResponse.json({ error: "Too many new chats from this connection. Please try again later." }, { status: 429 });
   }
-  const session = existing ?? (await startSession(companyFromHeader(req))).session;
+  const session = existing ?? (await startSession(explicit ?? resolveCompany(undefined))).session;
   return NextResponse.json({
     sessionId: session.id,
     messages: session.messages,
@@ -68,9 +70,9 @@ export async function POST(req: NextRequest) {
     if (!(sessionId && (await getSession(sessionId))) && !rateLimit(`sales-new:${ip}`, 40, 3_600_000)) {
       return NextResponse.json({ error: "Too many new chats from this connection. Please try again later." }, { status: 429 });
     }
-    const company = normalizeCompany(body.company) ?? companyFromHeader(req);
-    const out = await processMessage(sessionId, message, ip, company);
-    return NextResponse.json({ ...out, mode: await modes(company) });
+    const explicit = normalizeCompany(body.company) ?? companyFromHeader(req);
+    const out = await processMessage(sessionId, message, ip, explicit ?? undefined);
+    return NextResponse.json({ ...out, mode: await modes(explicit ?? resolveCompany(undefined)) });
   } catch (err) {
     console.error("[sales/chat] failed:", err);
     return NextResponse.json({ error: "Something went wrong on our side. Please try again." }, { status: 500 });
