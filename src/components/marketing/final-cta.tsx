@@ -3,8 +3,13 @@
 import { Button } from "@/components/ui/button";
 import { Phone, Presentation } from "lucide-react";
 import { SectionHeading } from "./section-heading";
+import { useCompany } from "@/components/company/company-provider";
+import { isPreset, websiteHost } from "@/lib/company";
 
 export default function FinalCta() {
+  const { company } = useCompany();
+  const preset = isPreset(company);
+  const host = websiteHost(company);
   return (
     <section id="final" className="relative overflow-hidden py-20 sm:py-28">
       <div className="absolute inset-0 industrial-grid-bg opacity-60" />
@@ -45,9 +50,20 @@ export default function FinalCta() {
           <p className="leading-relaxed text-zinc-300">
             I&apos;ve lived in Morrisville for six years and worked remotely the whole time,
             and I&apos;ve been looking for a place to put an ever-evolving skillset to use.
-            DO Supply, with its parts, its expertise and its customers, looks like that
-            place. I&apos;d welcome a conversation about the Multimedia Marketing Specialist
-            role and a 90-day pilot, which I&apos;ve outlined in a short presentation below.
+            {preset ? (
+              <>
+                DO Supply, with its parts, its expertise and its customers, looks like that
+                place. I&apos;d welcome a conversation about the Multimedia Marketing
+                Specialist role and a 90-day pilot, which I&apos;ve outlined in a short
+                presentation below.
+              </>
+            ) : (
+              <>
+                {company.name}, with its {company.offerings ? "offerings" : "expertise"} and
+                its customers, looks like that place. I&apos;d welcome a conversation about a
+                90-day pilot, which I&apos;ve outlined in a short presentation below.
+              </>
+            )}
             Thank you again for your time.
           </p>
         </div>
@@ -81,7 +97,7 @@ export default function FinalCta() {
         </div>
 
         <p className="mt-8 font-mono text-[10px] uppercase tracking-[0.22em] text-zinc-600">
-          plunderandriffle.com · dosupply.com · bot.plunderandriffle.com/api/mcp
+          plunderandriffle.com{host ? ` · ${host}` : ""} · bot.plunderandriffle.com/api/mcp
         </p>
       </div>
     </section>

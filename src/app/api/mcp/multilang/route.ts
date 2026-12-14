@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callMcpTool } from "@/lib/mcp/client";
 import { engineBrand } from "@/lib/mcp/brand";
+import { companyLabel, resolveCompany } from "@/lib/company";
 import { BUSY_RESPONSE, clientIp, globalLimit, rateLimit } from "@/lib/ai";
 import { bumpStat } from "@/lib/session-stats";
 import { pickVerticalCreative } from "@/lib/vertical-creative";
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(BUSY_RESPONSE, { status: 429 });
   }
 
-  let body: { input?: string; languages?: string[]; format?: string };
+  let body: { input?: string; languages?: string[]; format?: string; company?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -74,8 +75,9 @@ export async function POST(req: NextRequest) {
     ? body.format!
     : "image";
 
-  const brief = `DO Supply industrial marketing. Product/topic: ${input}. Audience: plant managers, maintenance engineers, controls engineers. Voice: expert, fast, plain-spoken ("need-it-now" industrial automation replacement parts supplier). No invented specs, prices or availability claims.`;
-  const offer = "Explore tested industrial automation parts at dosupply.com";
+  const company = resolveCompany(body.company);
+  const brief = `${companyLabel(company)} marketing. Product/topic: ${input}. Audience: ${company.audience || "prospective customers"}. Voice: ${company.voice} No invented specs, prices or availability claims.`;
+  const offer = company.offer;
 
   const result = await callMcpTool<MultilangPayload>(
     "generate_multilanguage_ads",
@@ -84,7 +86,7 @@ export async function POST(req: NextRequest) {
       languages,
       format,
       offer,
-      brand: engineBrand(),
+      brand: engineBrand(company),
       includeAssets: true,
     },
     240_000

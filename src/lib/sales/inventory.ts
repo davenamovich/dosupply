@@ -1,15 +1,20 @@
 import { readFile } from "fs/promises";
 import { DEMO_PRODUCTS } from "./demo-products";
 import type { LookupResult, MatchType, Product } from "./types";
+import { isPreset, serverCompany, type CompanyProfile } from "@/lib/company";
 
 /**
  * Inventory search service.
  *
  * Provider order (first provider that finds something wins):
- *   1. DO Supply live catalog/API      — DOSUPPLY_CATALOG_API_URL (+ _KEY)
+ *   1. The company's live catalog/API  — CATALOG_API_URL (+ _KEY);
+ *      DOSUPPLY_CATALOG_API_URL/_KEY still honoured for existing deployments
  *   2. Connected inventory database    — integration point, not wired yet
  *   3. Imported product CSV            — INVENTORY_CSV_PATH
- *   4. Built-in DEMO DATA              — always available
+ *   4. Built-in DEMO DATA              — DO Supply preset only. Another
+ *      company never sees DO Supply's sample parts presented as its own
+ *      catalog; with no catalog connected it gets an honest no-match and
+ *      the conversation collects a quote request instead.
  *
  * Only (1) is ever treated as `verified`. A CSV is a snapshot and demo data is
  * simulated, so neither may be presented as confirmed stock to a customer.
@@ -109,14 +114,14 @@ const liveProvider: Provider = {
   name: "live-api",
   verified: true,
   async search(q) {
-    const url = (process.env.DOSUPPLY_CATALOG_API_URL || "").trim();
+    const url = (process.env.CATALOG_API_URL || process.env.DOSUPPLY_CATALOG_API_URL || "").trim();
     if (!url) return null;
     try {
       const u = new URL(url);
       if (q.partNumber) u.searchParams.set("partNumber", q.partNumber);
       if (q.manufacturer) u.searchParams.set("manufacturer", q.manufacturer);
       if (q.text) u.searchParams.set("q", q.text);
-      const key = (process.env.DOSUPPLY_CATALOG_API_KEY || "").trim();
+      const key = (process.env.CATALOG_API_KEY || process.env.DOSUPPLY_CATALOG_API_KEY || "").trim();
       const res = await fetch(u, {
         headers: key ? { Authorization: `Bearer ${key}` } : undefined,
         signal: AbortSignal.timeout(6_000),
@@ -133,7 +138,7 @@ const liveProvider: Provider = {
   },
 };
 
-// Integration point: connect a DO Supply inventory database here.
+// Integration point: connect the company's inventory database here.
 const databaseProvider: Provider = {
   name: "database",
   verified: true,
@@ -232,9 +237,10 @@ function classify(products: Product[], q: SearchQuery): MatchType {
   return "possible";
 }
 
-export async function searchInventory(q: SearchQuery): Promise<LookupResult> {
+export async function searchInventory(q: SearchQuery, company: CompanyProfile = serverCompany()): Promise<LookupResult> {
   const label = [q.manufacturer, q.partNumber, q.text].filter(Boolean).join(" ").trim();
-  for (const provider of PROVIDERS) {
+  const providers = isPreset(company) ? PROVIDERS : PROVIDERS.filter((p) => p.name !== "demo");
+  for (const provider of providers) {
     const products = await provider.search(q);
     if (products && products.length) {
       return {
@@ -257,8 +263,8 @@ export async function searchInventory(q: SearchQuery): Promise<LookupResult> {
   };
 }
 
-export function inventoryMode(): "live" | "csv" | "demo" {
-  if ((process.env.DOSUPPLY_CATALOG_API_URL || "").trim()) return "live";
+export function inventoryMode(company: CompanyProfile = serverCompany()): "live" | "csv" | "demo" | "none" {
+  if ((process.env.CATALOG_API_URL || process.env.DOSUPPLY_CATALOG_API_URL || "").trim()) return "live";
   if ((process.env.INVENTORY_CSV_PATH || "").trim()) return "csv";
-  return "demo";
+  return isPreset(company) ? "demo" : "none";
 }

@@ -1,5 +1,6 @@
 import { globalLimit, rateLimit } from "@/lib/ai";
-import { itemLabel, msg, newSession, step, type Reply } from "./engine";
+import { itemLabel, msg, newSession, sessionCompany, step, type Reply } from "./engine";
+import { resolveCompany, type CompanyProfile } from "@/lib/company";
 import { transact } from "./store";
 import { formatLeadMessage, notifyLead, retryFailedAlerts, telegramConfigured } from "./telegram";
 import type { ChatMessage, Lead, LeadKind, Session } from "./types";
@@ -48,8 +49,9 @@ export function summarize(s: Session): string {
   return parts.join("\n");
 }
 
-function leadId(): string {
-  return "DOS-" + crypto.randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase();
+function leadId(company: CompanyProfile): string {
+  const prefix = (company.id.replace(/[^a-z0-9]/gi, "").slice(0, 3) || "LED").toUpperCase();
+  return prefix + "-" + crypto.randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase();
 }
 
 /** Create the lead once per session (the session id is the dedupe key); otherwise sync it. */
@@ -59,8 +61,11 @@ async function upsertLead(s: Session): Promise<{ lead: Lead; created: boolean }>
     let lead = d.leads.find((l) => l.sessionId === s.id);
     const created = !lead;
     if (!lead) {
+      const company = sessionCompany(s);
       lead = {
-        id: leadId(),
+        id: leadId(company),
+        company: company.name,
+        companyId: company.id,
         sessionId: s.id,
         createdAt: now,
         updatedAt: now,
@@ -119,25 +124,25 @@ function toMessages(replies: Reply[]): ChatMessage[] {
   return replies.map((r) => msg("assistant", r.text, { cards: r.cards, quickReplies: r.quickReplies }));
 }
 
-export async function startSession(): Promise<{ session: Session }> {
-  const session = newSession();
+export async function startSession(company: CompanyProfile = resolveCompany(undefined)): Promise<{ session: Session }> {
+  const session = newSession(company);
   await transact((d) => {
     d.sessions.push(session);
   });
   return { session };
 }
 
-export async function loadOrStart(sessionId?: string): Promise<Session> {
+export async function loadOrStart(sessionId?: string, company?: CompanyProfile): Promise<Session> {
   if (sessionId) {
     const { getSession } = await import("./store");
     const found = await getSession(sessionId);
     if (found) return found;
   }
-  return (await startSession()).session;
+  return (await startSession(company)).session;
 }
 
-export async function processMessage(sessionId: string | undefined, text: string, ip = "local"): Promise<TurnOutput> {
-  const session = await loadOrStart(sessionId);
+export async function processMessage(sessionId: string | undefined, text: string, ip = "local", company?: CompanyProfile): Promise<TurnOutput> {
+  const session = await loadOrStart(sessionId, company);
   if (session.messages.length >= MAX_MESSAGES) {
     const note = msg("assistant", "This conversation has gotten long. Please start a new chat, or say \"talk to sales\" and a rep will follow up directly.");
     return { sessionId: session.id, messages: [note], leadId: session.leadId, humanRequested: session.humanRequested };
@@ -156,7 +161,7 @@ export async function processMessage(sessionId: string | undefined, text: string
     if (!rateLimit(`sales-lead:${ip}`, 40, 3_600_000) || !globalLimit("sales-lead", 150)) {
       const note = msg(
         "assistant",
-        "I can't submit another request from this connection right now. Please try again in a little while, or contact the DO Supply sales team directly."
+        `I can't submit another request from this connection right now. Please try again in a little while, or contact the ${sessionCompany(session).name} sales team directly.`
       );
       session.messages.push(...out, note);
       await persist(session);

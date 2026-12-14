@@ -3,6 +3,7 @@ import { callMcpTool, mcpKeyConfigured } from "@/lib/mcp/client";
 import { videoLook } from "@/lib/mcp/brand";
 import { BUSY_RESPONSE, clientIp, globalLimit, rateLimit } from "@/lib/ai";
 import { bumpStat } from "@/lib/session-stats";
+import { resolveCompany } from "@/lib/company";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 180;
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(BUSY_RESPONSE, { status: 429 });
   }
 
-  let body: { topic?: string; shape?: string; title?: string };
+  let body: { topic?: string; shape?: string; title?: string; company?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -52,6 +53,8 @@ export async function POST(req: NextRequest) {
 
   const shape =
     body.shape === "ranked" || body.shape === "mixed" ? body.shape : "mixed";
+
+  const company = resolveCompany(body.company);
 
   if (!(await mcpKeyConfigured())) {
     return NextResponse.json(
@@ -70,8 +73,8 @@ export async function POST(req: NextRequest) {
     {
       topic,
       shape,
-      ...videoLook(topic),
-      title: (body.title || "DO Supply × Plunder & Riffle").slice(0, 120),
+      ...videoLook(topic, company),
+      title: (body.title || `${company.name} × Plunder & Riffle`).slice(0, 120),
     },
     120_000
   );

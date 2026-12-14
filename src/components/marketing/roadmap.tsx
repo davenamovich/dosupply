@@ -6,8 +6,10 @@ import { CheckSquare, Square, Target } from "lucide-react";
 import Image from "next/image";
 import { ROADMAP_WEEKS } from "@/lib/demo-content";
 import { SectionHeading } from "./section-heading";
+import { useCompany } from "@/components/company/company-provider";
 
 export default function Roadmap() {
+  const { company } = useCompany();
   const [checked, setChecked] = useState<Record<string, boolean>>({});
 
   const total = ROADMAP_WEEKS.reduce((a, w) => a + w.items.length, 0);
@@ -38,7 +40,7 @@ export default function Roadmap() {
               Not a slide deck. <span className="text-amber-glow">A schedule.</span>
             </>
           }
-          desc="What the first month looks like actually operating this engine for DO Supply. Click the items to simulate progress — this is the plan that has the engine running in week one."
+          desc={`What the first month looks like actually operating this engine for ${company.name}. Click the items to simulate progress — this is the plan that has the engine running in week one.`}
         />
 
         {/* progress bar */}

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MultiplierOutput } from "@/app/api/generate/route";
-import { postJson, ProvenanceBadge, McpStatusPill } from "./shared";
+import { postJson, ProvenanceBadge, McpStatusPill, useExampleInput } from "./shared";
 import { motion } from "framer-motion";
 import {
   Zap,
@@ -22,7 +22,7 @@ import {
  * lives in the dedicated P&R Studio section below this one.
  */
 export default function LiveDemo() {
-  const [input, setInput] = useState("Allen-Bradley ControlLogix");
+  const { company, examples, input, setInput } = useExampleInput(0);
   const [pkgLoading, setPkgLoading] = useState(false);
   const [pkg, setPkg] = useState<MultiplierOutput | null>(null);
   const [pkgError, setPkgError] = useState<string | null>(null);
@@ -122,8 +122,8 @@ export default function LiveDemo() {
               </Button>
             </div>
             <p className="mt-2.5 text-[11px] text-zinc-500">
-              Try: &ldquo;Allen-Bradley PowerFlex drives&rdquo;, &ldquo;PanelView HMI
-              terminals&rdquo;, or anything else industrial. For real multimedia output
+              Try: &ldquo;{examples[2] ?? examples[0]}&rdquo;, &ldquo;{examples[3] ?? examples[1] ?? examples[0]}
+              &rdquo;, or any topic from {company.name}. For real multimedia output
               (ad creatives, multilanguage ads, voiced takes), head to{" "}
               <a
                 href="#pr-studio"
@@ -145,7 +145,7 @@ export default function LiveDemo() {
                     onKeyDown={(e) => {
                       if (e.key === "Enter") quickCreate("video");
                     }}
-                    placeholder='create content — e.g. "PowerFlex 525 drives restocked"'
+                    placeholder={`create content — e.g. "${examples[0] ?? "your flagship offering"}"`}
                     aria-label="P&R console command"
                     className="h-9 min-w-0 flex-1 bg-transparent font-mono text-xs text-zinc-200 outline-none placeholder:text-zinc-600"
                   />

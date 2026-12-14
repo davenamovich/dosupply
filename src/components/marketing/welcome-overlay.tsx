@@ -10,16 +10,18 @@ import {
   Clapperboard,
   X,
 } from "lucide-react";
+import { useCompany } from "@/components/company/company-provider";
 
 const STORAGE_KEY = "do-pr-welcome-dismissed";
 
 /**
- * WelcomeOverlay — a once-per-session greeting for the DO Supply team.
+ * WelcomeOverlay — a once-per-session greeting for the active company's team.
  * Shown the first time the screen loads; dismissed via CTA, backdrop,
  * Escape, or the close button. Purely presentational — it never gates
  * content and it never claims anything the page doesn't do.
  */
 export default function WelcomeOverlay() {
+  const { company } = useCompany();
   const [open, setOpen] = useState(false);
   const primaryRef = useRef<HTMLButtonElement>(null);
 
@@ -113,8 +115,8 @@ export default function WelcomeOverlay() {
               <Cpu className="h-4 w-4 text-amber-300" />
             </span>
             <span className="font-mono text-[10px] tracking-[0.3em] uppercase text-zinc-400">
-              DO SUPPLY <span className="text-amber-300">×</span> PLUNDER &amp;
-              RIFFLE
+              {company.name.toUpperCase()} <span className="text-amber-300">×</span> PLUNDER
+              &amp; RIFFLE
             </span>
           </div>
 
@@ -125,14 +127,14 @@ export default function WelcomeOverlay() {
             id="welcome-title"
             className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl"
           >
-            Welcome, <span className="text-amber-glow">DO Supply team.</span>
+            Welcome, <span className="text-amber-glow">{company.name} team.</span>
           </h2>
           <p
             id="welcome-body"
             className="mt-4 max-w-xl text-sm leading-relaxed text-zinc-400 sm:text-base"
           >
             Thanks for opening this. Instead of telling you what an AI
-            marketing engine could do with your catalog, I built one. Everything
+            marketing engine could do with your {company.offerings ? "offerings" : "catalog"}, I built one. Everything
             below this screen is interactive — real calls to the Plunder &amp;
             Riffle MCP where a key is configured, and clearly labeled
             demonstration data everywhere else. Break it, poke it, generate

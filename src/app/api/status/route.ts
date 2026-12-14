@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { BUSY_RESPONSE, clientIp, rateLimit } from "@/lib/ai";
 import { probeMcpStatus, mcpUrl } from "@/lib/mcp/client";
 import { keyStatus } from "@/lib/runtime-keys";
+import { serverCompany } from "@/lib/company";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,7 @@ export async function GET(req: NextRequest) {
       : fallbackResearchConfigured
         ? "tinyfish"
         : "none",
+    company: serverCompany().name,
     endpoint: mcpUrl(),
     checkedAt: status.checkedAt,
   });

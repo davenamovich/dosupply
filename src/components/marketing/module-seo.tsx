@@ -5,8 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SeoOutput } from "@/app/api/generate/route";
-import { VERIFIED_PRODUCT_EXAMPLES } from "@/lib/demo-content";
-import { postJson, ProvenanceBadge } from "./shared";
+import { postJson, ProvenanceBadge, useExampleInput } from "./shared";
 import { Globe, RefreshCw, Search, Link2, ShieldAlert, Sparkles } from "lucide-react";
 
 type ResearchResult = { title: string; url: string; snippet: string; host: string; date?: string };
@@ -18,7 +17,7 @@ type ResearchResponse = {
 };
 
 export default function ModuleSeo() {
-  const [input, setInput] = useState("Allen-Bradley ControlLogix");
+  const { company, examples, input, setInput } = useExampleInput(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SeoOutput | null>(null);
@@ -34,7 +33,7 @@ export default function ModuleSeo() {
     setResearchError(null);
     setResearch(null);
     const { ok, data } = await postJson<ResearchResponse>("/api/research", {
-      query: `${input} industrial automation dosupply.com specifications`,
+      query: `${input} ${company.industry} ${company.website.replace(/^https?:\/\//, "")} specifications`,
       num: 5,
     });
     if (ok && data.results?.length) {
@@ -69,11 +68,13 @@ export default function ModuleSeo() {
       <div className="flex items-start gap-3 rounded-xl border border-teal-400/25 bg-teal-400/5 p-4">
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-teal-300" />
         <p className="text-xs leading-relaxed text-teal-100/80">
-          <strong className="font-semibold">Sourcing note:</strong> the product
-          suggestions below are platform/series names verified from DO Supply&apos;s own
-          public channels (ControlLogix, CompactLogix, PowerFlex, PanelView, SLC 500,
-          PanelMate). The engine deliberately writes at platform level — it never
-          invents part numbers, specs, compatibility or availability.
+          <strong className="font-semibold">Sourcing note:</strong> the suggestions below
+          come from {company.name}&apos;s own profile
+          {company.id === "dosupply"
+            ? " (platform/series names verified from its public channels)"
+            : " (the offerings on file)"}
+          . The engine writes only from those facts — it never invents part numbers,
+          specs, compatibility or availability.
         </p>
       </div>
 
@@ -85,11 +86,11 @@ export default function ModuleSeo() {
             <Input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="e.g. Allen-Bradley PowerFlex drives"
+              placeholder={`e.g. ${examples[0] ?? "your flagship offering"}`}
               className="border-white/10 bg-black/40 text-zinc-100 placeholder:text-zinc-600 focus-visible:ring-amber-400/50"
             />
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {VERIFIED_PRODUCT_EXAMPLES.map((ex) => (
+              {examples.map((ex) => (
                 <button
                   key={ex}
                   onClick={() => setInput(ex)}
@@ -183,9 +184,9 @@ export default function ModuleSeo() {
               <div className="rounded-lg bg-white p-3 text-left">
                 <p className="flex items-center gap-1.5 text-[11px] text-zinc-500">
                   <span className="flex h-4 w-4 items-center justify-center rounded-full bg-zinc-200 text-[8px] font-bold text-zinc-600">
-                    D
+                    {company.name[0]}
                   </span>
-                  dosupply.com › catalog
+                  {company.website.replace(/^https?:\/\//, "").replace(/\/$/, "") || company.name} › {company.itemNoun}s
                 </p>
                 <p className="mt-1 truncate text-[15px] font-medium text-[#1a0dab]">
                   {result.seoTitle}

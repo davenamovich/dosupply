@@ -26,6 +26,7 @@ const MODULES = [
 ];
 
 export default function CommandCenter() {
+  const { company } = useCompany();
   const [tab, setTab] = useState("social");
 
   return (
@@ -39,7 +40,7 @@ export default function CommandCenter() {
               Six modules. <span className="text-amber-glow">One engine.</span>
             </>
           }
-          desc="Every module below is live. Pick inputs, generate real AI-drafted drafts, and watch how one brand voice flexes across every channel for DO Supply."
+          desc={`Every module below is live. Pick inputs, generate real AI-drafted drafts, and watch how one brand voice flexes across every channel for ${company.name}.`}
         />
 
         <Tabs value={tab} onValueChange={setTab} className="mt-12">
@@ -102,8 +103,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MultiplierOutput } from "@/app/api/generate/route";
-import { VERIFIED_PRODUCT_EXAMPLES } from "@/lib/demo-content";
-import { postJson, ProvenanceBadge } from "./shared";
+import { postJson, ProvenanceBadge, useExampleInput } from "./shared";
+import { useCompany } from "@/components/company/company-provider";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   RefreshCw,
@@ -151,7 +152,7 @@ function renderCardValue(key: OutputKey, data: MultiplierOutput): string {
 }
 
 function Multiplier() {
-  const [input, setInput] = useState("Allen-Bradley PowerFlex drives");
+  const { examples, input, setInput } = useExampleInput(2);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<MultiplierOutput | null>(null);
@@ -198,11 +199,11 @@ function Multiplier() {
             <Input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="e.g. Allen-Bradley ControlLogix"
+              placeholder={`e.g. ${examples[0] ?? "your flagship offering"}`}
               className="h-12 border-white/15 bg-black/50 text-base text-zinc-100 placeholder:text-zinc-600 focus-visible:ring-amber-400/50"
             />
             <div className="flex flex-wrap gap-1.5">
-              {VERIFIED_PRODUCT_EXAMPLES.slice(0, 3).map((ex) => (
+              {examples.slice(0, 3).map((ex) => (
                 <button
                   key={ex}
                   onClick={() => setInput(ex)}

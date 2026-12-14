@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { callMcpTool, mcpKeyConfigured } from "@/lib/mcp/client";
 import { BUSY_RESPONSE, clientIp, globalLimit, rateLimit } from "@/lib/ai";
 import { bumpStat } from "@/lib/session-stats";
+import { companyLabel, resolveCompany } from "@/lib/company";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 180;
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(BUSY_RESPONSE, { status: 429 });
   }
 
-  let body: { topic?: string; title?: string };
+  let body: { topic?: string; title?: string; company?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -44,6 +45,8 @@ export async function POST(req: NextRequest) {
   if (!topic) {
     return NextResponse.json({ error: "Topic is required." }, { status: 400 });
   }
+
+  const company = resolveCompany(body.company);
 
   if (!(await mcpKeyConfigured())) {
     return NextResponse.json(
@@ -60,8 +63,8 @@ export async function POST(req: NextRequest) {
   const result = await callMcpTool<OneMinuteStart>(
     "create_one_minute",
     {
-      topic: `DO Supply industrial marketing take: ${topic}. Angle: need-it-now industrial automation replacement parts, honest and technical, no hype.`,
-      title: (body.title || "DO Supply × Plunder & Riffle").slice(0, 120),
+      topic: `${companyLabel(company)} marketing take: ${topic}. Angle: ${company.differentiators || company.tagline || "honest and useful, no hype"}. Voice: ${company.voice}`,
+      title: (body.title || `${company.name} × Plunder & Riffle`).slice(0, 120),
     },
     120_000
   );

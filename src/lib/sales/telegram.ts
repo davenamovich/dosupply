@@ -1,5 +1,6 @@
 import { listChats, readOnly, removeChat, transact } from "./store";
 import type { Lead, LookupResult } from "./types";
+import { serverCompany } from "@/lib/company";
 
 /**
  * Telegram lead alerts. Credentials come from TELEGRAM_BOT_TOKEN and
@@ -57,7 +58,7 @@ function inventoryLines(lookup?: LookupResult): { match: string; availability: s
 export function formatLeadMessage(lead: Lead): string {
   const blocks: string[] = [];
   blocks.push(
-    "🚨 NEW DO SUPPLY SALES LEAD",
+    `🚨 NEW ${(lead.company || "SALES").toUpperCase()} SALES LEAD`,
     "",
     "👤 CUSTOMER",
     `Name: ${dash(lead.customer.name)}`,
@@ -295,7 +296,7 @@ export async function checkTelegram(sendTest: boolean): Promise<TelegramCheck> {
     }
     const entry: ChatCheck = { id, ok: true, type: chat.result?.type, title: chat.result?.title || chat.result?.first_name };
     if (sendTest) {
-      const sent = await tg("sendMessage", { chat_id: id, text: "✅ DO Supply Sales Agent: test alert. Telegram is connected." });
+      const sent = await tg("sendMessage", { chat_id: id, text: `✅ ${serverCompany().name} Sales Agent: test alert. Telegram is connected.` });
       entry.sent = sent.ok;
       if (!sent.ok) {
         entry.ok = false;

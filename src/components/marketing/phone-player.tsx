@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Clapperboard, ImageIcon, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FitImage, FitVideo } from "./fit-media";
+import { useCompany } from "@/components/company/company-provider";
 
 /**
  * The engine's temp page, shown full-screen inside the phone. The HTML comes
@@ -76,6 +77,7 @@ export default function PhonePlayer({
   content: PhoneContent | null;
   className?: string;
 }) {
+  const { company } = useCompany();
   const videoRef = useRef<HTMLVideoElement>(null);
 
   // Autoplay policies: try to play on load and whenever the source changes.
@@ -105,7 +107,7 @@ export default function PhonePlayer({
           {/* status bar */}
           <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-5 pt-2.5 font-mono text-[9px] text-zinc-500">
             <span>9:41</span>
-            <span className="tracking-widest">DO SUPPLY ENGINE</span>
+            <span className="tracking-widest">{company.name.toUpperCase()} ENGINE</span>
             <span className="flex items-center gap-1">
               {(content?.kind === "video" || content?.kind === "page") && (
                 <span className="h-1.5 w-1.5 rounded-full bg-teal-400" />

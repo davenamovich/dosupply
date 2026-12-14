@@ -3,12 +3,25 @@ import { clientIp, rateLimit } from "@/lib/ai";
 import { alertMode, startSession, processMessage } from "@/lib/sales/conversation";
 import { getSession } from "@/lib/sales/store";
 import { inventoryMode } from "@/lib/sales/inventory";
-import { STARTERS } from "@/lib/sales/engine";
+import { sessionCompany, startersFor } from "@/lib/sales/engine";
+import { normalizeCompany, resolveCompany, type CompanyProfile } from "@/lib/company";
 
 export const dynamic = "force-dynamic";
 
 const MAX_LEN = 1500;
-const modes = async () => ({ inventory: inventoryMode(), alerts: await alertMode() });
+const modes = async (company: CompanyProfile) => ({ inventory: inventoryMode(company), alerts: await alertMode() });
+
+/** The active company profile rides in a header so a plain GET can start a branded session. */
+function companyFromHeader(req: NextRequest): CompanyProfile {
+  const raw = req.headers.get("x-company-profile");
+  if (raw) {
+    try {
+      const parsed = normalizeCompany(JSON.parse(Buffer.from(raw, "base64url").toString("utf8")));
+      if (parsed) return parsed;
+    } catch { /* fall through to the deployment default */ }
+  }
+  return resolveCompany(undefined);
+}
 
 /** Start a session (or restore one) and return the transcript so far. */
 export async function GET(req: NextRequest) {
@@ -22,13 +35,14 @@ export async function GET(req: NextRequest) {
   if (!existing && !rateLimit(`sales-new:${ip}`, 40, 3_600_000)) {
     return NextResponse.json({ error: "Too many new chats from this connection. Please try again later." }, { status: 429 });
   }
-  const session = existing ?? (await startSession()).session;
+  const session = existing ?? (await startSession(companyFromHeader(req))).session;
   return NextResponse.json({
     sessionId: session.id,
     messages: session.messages,
-    starters: STARTERS,
+    starters: startersFor(sessionCompany(session)),
+    company: sessionCompany(session).name,
     leadId: session.leadId,
-    mode: await modes(),
+    mode: await modes(sessionCompany(session)),
   });
 }
 
@@ -38,7 +52,7 @@ export async function POST(req: NextRequest) {
   if (!rateLimit(`sales:${ip}`, 40, 60_000)) {
     return NextResponse.json({ error: "Too many messages. Please wait a moment." }, { status: 429 });
   }
-  let body: { sessionId?: string; message?: string };
+  let body: { sessionId?: string; message?: string; company?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -54,8 +68,9 @@ export async function POST(req: NextRequest) {
     if (!(sessionId && (await getSession(sessionId))) && !rateLimit(`sales-new:${ip}`, 40, 3_600_000)) {
       return NextResponse.json({ error: "Too many new chats from this connection. Please try again later." }, { status: 429 });
     }
-    const out = await processMessage(sessionId, message, ip);
-    return NextResponse.json({ ...out, mode: await modes() });
+    const company = normalizeCompany(body.company) ?? companyFromHeader(req);
+    const out = await processMessage(sessionId, message, ip, company);
+    return NextResponse.json({ ...out, mode: await modes(company) });
   } catch (err) {
     console.error("[sales/chat] failed:", err);
     return NextResponse.json({ error: "Something went wrong on our side. Please try again." }, { status: 500 });

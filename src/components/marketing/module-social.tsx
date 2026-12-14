@@ -8,9 +8,8 @@ import { PlatformOutput } from "@/app/api/generate/route";
 import {
   PLATFORMS,
   SOCIAL_THEMES,
-  VERIFIED_PRODUCT_EXAMPLES,
 } from "@/lib/demo-content";
-import { postJson, ProvenanceBadge } from "./shared";
+import { postJson, ProvenanceBadge, useExampleInput } from "./shared";
 import { Sparkles, RefreshCw } from "lucide-react";
 
 const platformIcons: Record<string, React.ReactNode> = {
@@ -44,7 +43,7 @@ const platformIcons: Record<string, React.ReactNode> = {
 export default function ModuleSocial() {
   const [platform, setPlatform] = useState<string>("linkedin");
   const [theme, setTheme] = useState<string>(SOCIAL_THEMES[0]);
-  const [input, setInput] = useState("Allen-Bradley PowerFlex drives");
+  const { company, examples, input, setInput } = useExampleInput(2);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PlatformOutput | null>(null);
@@ -113,11 +112,11 @@ export default function ModuleSocial() {
           <Input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="e.g. Allen-Bradley ControlLogix"
+            placeholder={`e.g. ${examples[0] ?? "your flagship offering"}`}
             className="border-white/10 bg-black/40 text-zinc-100 placeholder:text-zinc-600 focus-visible:ring-amber-400/50"
           />
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {VERIFIED_PRODUCT_EXAMPLES.slice(0, 4).map((ex) => (
+            {examples.slice(0, 4).map((ex) => (
               <button
                 key={ex}
                 onClick={() => setInput(ex)}
@@ -163,7 +162,7 @@ export default function ModuleSocial() {
             </span>
             <span className="font-medium">{activePlatform.label} draft</span>
             <span className="text-zinc-600">·</span>
-            <span className="text-zinc-500 text-xs">{activePlatform.handle}</span>
+            <span className="text-zinc-500 text-xs">{company.id === "dosupply" ? activePlatform.handle : company.name}</span>
           </div>
           {result && <ProvenanceBadge kind="ai" />}
         </div>

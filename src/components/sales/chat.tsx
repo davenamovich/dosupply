@@ -5,14 +5,18 @@ import type { ChatMessage } from "@/lib/sales/types";
 import { Brand, DemoBadge, ProductCard, timeLabel } from "./shared";
 import { SCENARIOS, type Scenario } from "./scenarios";
 import { ALERT_GROUP_URL } from "@/lib/sales/links";
+import { companyHeader, useCompany } from "@/components/company/company-provider";
+import CompanySwitcher from "@/components/company/company-switcher";
+import { isPreset } from "@/lib/company";
 
-type Mode = { inventory: "live" | "csv" | "demo"; alerts: "telegram" | "simulated" };
+type Mode = { inventory: "live" | "csv" | "demo" | "none"; alerts: "telegram" | "simulated" };
 
-const STORAGE_KEY = "dosupply-sales-session";
-const STARTERS = ["Find a part", "Request a quote", "Find a replacement", "Check availability", "Talk to sales"];
+const storageKey = (companyId: string) => `sales-session-${companyId}`;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export default function SalesChat() {
+  const { company } = useCompany();
+  const [starters, setStarters] = useState<string[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -25,27 +29,39 @@ export default function SalesChat() {
   const endRef = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
 
-  const adopt = useCallback((data: { sessionId: string; messages: ChatMessage[]; leadId?: string; mode?: Mode }) => {
-    sessionRef.current = data.sessionId;
-    setSessionId(data.sessionId);
-    setMessages(data.messages);
-    setLeadId(data.leadId);
-    if (data.mode) setMode(data.mode);
-    localStorage.setItem(STORAGE_KEY, data.sessionId);
-  }, []);
+  const adopt = useCallback(
+    (data: { sessionId: string; messages: ChatMessage[]; leadId?: string; mode?: Mode; starters?: string[] }) => {
+      sessionRef.current = data.sessionId;
+      setSessionId(data.sessionId);
+      setMessages(data.messages);
+      setLeadId(data.leadId);
+      if (data.mode) setMode(data.mode);
+      if (data.starters) setStarters(data.starters);
+      localStorage.setItem(storageKey(company.id), data.sessionId);
+    },
+    [company.id]
+  );
 
   const begin = useCallback(
     async (fresh: boolean) => {
-      const saved = fresh ? null : localStorage.getItem(STORAGE_KEY);
-      const res = await fetch(`/api/sales/chat${saved ? `?sessionId=${encodeURIComponent(saved)}` : ""}`);
+      const saved = fresh ? null : localStorage.getItem(storageKey(company.id));
+      const res = await fetch(`/api/sales/chat${saved ? `?sessionId=${encodeURIComponent(saved)}` : ""}`, {
+        headers: { "x-company-profile": companyHeader(company) },
+      });
       adopt(await res.json());
     },
-    [adopt]
+    [adopt, company]
   );
 
+  const begunFor = useRef<string | null>(null);
   useEffect(() => {
+    if (begunFor.current === company.id) return;
+    begunFor.current = company.id;
+    setMessages([]);
+    setLeadId(undefined);
+    sessionRef.current = null;
     begin(false).catch(() => setError("Couldn't reach the sales assistant. Please refresh."));
-  }, [begin]);
+  }, [begin, company.id]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -68,7 +84,7 @@ export default function SalesChat() {
           fetch("/api/sales/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ sessionId: sessionRef.current, message: trimmed }),
+            body: JSON.stringify({ sessionId: sessionRef.current, message: trimmed, company }),
           }),
           sleep(650), // a beat of typing so replies don't snap in
         ]);
@@ -77,7 +93,7 @@ export default function SalesChat() {
         if (data.sessionId && data.sessionId !== sessionRef.current) {
           sessionRef.current = data.sessionId;
           setSessionId(data.sessionId);
-          localStorage.setItem(STORAGE_KEY, data.sessionId);
+          localStorage.setItem(storageKey(company.id), data.sessionId);
         }
         if (data.leadId) setLeadId(data.leadId);
         if (data.mode) setMode(data.mode);
@@ -89,15 +105,15 @@ export default function SalesChat() {
         busy.current = false;
       }
     },
-    []
+    [company]
   );
 
   const reset = useCallback(async () => {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(storageKey(company.id));
     setMessages([]);
     setLeadId(undefined);
     await begin(true);
-  }, [begin]);
+  }, [begin, company.id]);
 
   const runScenario = useCallback(
     async (s: Scenario) => {
@@ -117,7 +133,7 @@ export default function SalesChat() {
   const last = messages[messages.length - 1];
   const chips =
     last?.role === "assistant"
-      ? last.quickReplies || (messages.length === 1 ? STARTERS : [])
+      ? last.quickReplies || (messages.length === 1 ? starters : [])
       : [];
 
   return (
@@ -141,7 +157,7 @@ export default function SalesChat() {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-teal-400 opacity-60" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-teal-400" />
               </span>
-              DO Supply Sales Assistant | Online
+              {company.name} Sales Assistant | Online
             </span>
             <button
               onClick={() => send("Talk to sales")}
@@ -206,7 +222,7 @@ export default function SalesChat() {
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Part number, manufacturer, or what you need…"
+              placeholder={company.itemNoun === "part" ? "Part number, manufacturer, or what you need…" : `Which ${company.itemNoun}, or what you need…`}
               maxLength={1500}
               disabled={!sessionId}
               className="min-w-0 flex-1 rounded-full border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500 focus:border-amber-400/60 focus:bg-[#12151b] focus:ring-2 focus:ring-amber-400/20"
@@ -225,12 +241,23 @@ export default function SalesChat() {
       {/* Side panel */}
       <aside className="space-y-4 lg:pt-1">
         <div className="rounded-2xl border border-white/10 bg-[#12151b] p-4">
+          <h2 className="text-sm font-semibold text-zinc-100">Company</h2>
+          <p className="mt-1 text-xs text-zinc-400">
+            This assistant sells for the active company. Switch it and the greeting,
+            catalog and lead alerts follow.
+          </p>
+          <div className="mt-3">
+            <CompanySwitcher />
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-white/10 bg-[#12151b] p-4">
           <h2 className="text-sm font-semibold text-zinc-100">Demo status</h2>
           <dl className="mt-3 space-y-2 text-xs">
             <div className="flex items-center justify-between gap-2">
               <dt className="text-zinc-400">Inventory</dt>
               <dd className="flex items-center gap-1.5 font-medium text-zinc-100">
-                {mode?.inventory === "live" ? "Live catalog" : mode?.inventory === "csv" ? "Imported CSV" : "Simulated"}
+                {mode?.inventory === "live" ? "Live catalog" : mode?.inventory === "csv" ? "Imported CSV" : mode?.inventory === "none" ? "No catalog connected" : "Simulated"}
                 {mode?.inventory === "demo" && <DemoBadge />}
               </dd>
             </div>
@@ -264,6 +291,7 @@ export default function SalesChat() {
           </a>
         </div>
 
+        {isPreset(company) && (
         <div className="rounded-2xl border border-white/10 bg-[#12151b] p-4">
           <h2 className="text-sm font-semibold text-zinc-100">Run a sample conversation</h2>
           <p className="mt-1 text-xs text-zinc-400">
@@ -290,6 +318,12 @@ export default function SalesChat() {
             Start a new conversation
           </button>
         </div>
+        )}
+        {!isPreset(company) && (
+          <button onClick={reset} disabled={Boolean(running)} className="text-xs font-medium text-zinc-400 hover:text-amber-300 disabled:opacity-50">
+            Start a new conversation
+          </button>
+        )}
       </aside>
     </div>
   );

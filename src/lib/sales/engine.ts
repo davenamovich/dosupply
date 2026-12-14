@@ -1,6 +1,7 @@
 import { extract, type Extracted } from "./extract";
 import { norm, searchInventory } from "./inventory";
 import type { AskKey, ChatMessage, Customer, Product, RequestItem, Session } from "./types";
+import { resolveCompany, type CompanyProfile } from "@/lib/company";
 
 /**
  * Conversation engine.
@@ -14,13 +15,32 @@ import type { AskKey, ChatMessage, Customer, Product, RequestItem, Session } fro
  * the slot logic and the factual statements below should stay in this module.
  */
 
-export const GREETING =
-  "Hi! Welcome to DO Supply. I'm here to help you find the automation parts you need.\n\nLooking for a specific part number, trying to find a replacement, or need help sourcing something hard to find?\n\nTell me what you're looking for and we'll take it from there.";
+/** The company a session sells for; old stored sessions fall back to the deployment default. */
+export function sessionCompany(s: Session): CompanyProfile {
+  return resolveCompany(s.company);
+}
 
-export const STARTERS = ["Find a part", "Request a quote", "Find a replacement", "Check availability", "Talk to sales"];
+export function greetingFor(company: CompanyProfile): string {
+  const noun = company.itemNoun || "product";
+  const what = company.offerings
+    ? `the ${noun === "part" ? "parts" : noun + "s"} you need`
+    : `what you need`;
+  return `Hi! Welcome to ${company.name.replace(/\.$/, "")}. I'm here to help you find ${what}.\n\nLooking for a specific ${noun === "part" ? "part number" : noun}, trying to find a replacement, or need help sourcing something hard to find?\n\nTell me what you're looking for and we'll take it from there.`;
+}
 
-export const NOT_FOUND_LINE =
-  "I can help you request a quote for that part. Let me collect a few details so our sales team can confirm availability and pricing.";
+export function startersFor(company: CompanyProfile): string[] {
+  const noun = company.itemNoun || "product";
+  return [`Find a ${noun}`, "Request a quote", "Find a replacement", "Check availability", "Talk to sales"];
+}
+
+export const GREETING = greetingFor(resolveCompany(undefined));
+export const STARTERS = startersFor(resolveCompany(undefined));
+
+export function notFoundLine(company: CompanyProfile): string {
+  return `I can help you request a quote for that ${company.itemNoun || "product"}. Let me collect a few details so our sales team can confirm availability and pricing.`;
+}
+
+export const NOT_FOUND_LINE = notFoundLine(resolveCompany(undefined));
 
 export type Reply = { text: string; cards?: Product[]; quickReplies?: string[] };
 export type StepResult = {
@@ -33,13 +53,14 @@ export type StepResult = {
 
 const id = () => crypto.randomUUID();
 
-export function newSession(): Session {
+export function newSession(company: CompanyProfile = resolveCompany(undefined)): Session {
   const now = new Date().toISOString();
   return {
     id: id(),
+    company,
     createdAt: now,
     updatedAt: now,
-    messages: [msg("assistant", GREETING, { quickReplies: STARTERS })],
+    messages: [msg("assistant", greetingFor(company), { quickReplies: startersFor(company) })],
     items: [],
     customer: {},
     humanRequested: false,
@@ -104,18 +125,18 @@ function sourceNote(item: RequestItem): string {
   return top?.demo ? " (that's DEMO DATA, so our team will confirm real availability)" : " (from an imported list, so our team will confirm)";
 }
 
-function itemAcknowledgement(item: RequestItem): { text: string; cards: Product[] } {
+function itemAcknowledgement(item: RequestItem, company: CompanyProfile): { text: string; cards: Product[] } {
   const lk = item.lookup;
   const label = itemLabel(item);
   if (!lk || lk.matchType === "none" || !lk.products.length) {
     if (item.partNumber) {
       return {
-        text: `I don't see ${item.partNumber} in the catalog I can search. ${NOT_FOUND_LINE} If you'd rather have us hunt for it, I can submit it as a sourcing request.`,
+        text: `I don't see ${item.partNumber} in the catalog I can search. ${notFoundLine(company)} If you'd rather have us hunt for it, I can submit it as a sourcing request.`,
         cards: [],
       };
     }
     return {
-      text: `I don't have a close match for ${label} in the catalog I can search right now, but sourcing hard-to-find parts is what the team does. A part number or nameplate model would help narrow it down.`,
+      text: `I don't have a close match for ${label} in the catalog I can search right now, but sourcing hard-to-find ${company.itemNoun}s is what the team does. A ${company.itemNoun === "part" ? "part number or nameplate model" : "specific name, model or SKU"} would help narrow it down.`,
       cards: [],
     };
   }
@@ -135,9 +156,9 @@ function itemAcknowledgement(item: RequestItem): { text: string; cards: Product[
       cards: lk.products.slice(0, 3),
     };
   }
-  const where = lk.verified ? "our catalog" : "the demo catalog (DEMO DATA)";
+  const where = lk.verified ? "our catalog" : lk.source === "demo" ? "the demo catalog (DEMO DATA)" : "the catalog I can search";
   return {
-    text: `Here's what I'm seeing in ${where} for ${label}. If one of these is what you need, tell me the part number. If not, describe the application or nameplate and we'll take it from there.`,
+    text: `Here's what I'm seeing in ${where} for ${label}. If one of these is what you need, tell me which one. If not, describe what you need it for and we'll take it from there.`,
     cards: lk.products.slice(0, 3),
   };
 }
@@ -165,6 +186,8 @@ function bump(s: Session, key: AskKey) {
 }
 
 function nextQuestion(s: Session, ex: Extracted): Question | null {
+  const company = sessionCompany(s);
+  const noun = company.itemNoun || "product";
   const hasRequest = s.items.length > 0 || s.humanRequested;
 
   if (!hasRequest && (s.asked.part || 0) < 2) {
@@ -172,18 +195,25 @@ function nextQuestion(s: Session, ex: Extracted): Question | null {
     return {
       key: "part",
       text: first
-        ? "Happy to help. Do you have a part number, or can you tell me the manufacturer and what the part does?"
-        : "No problem. Even a partial number, the manufacturer, or what it controls is enough for me to start.",
+        ? noun === "part"
+          ? "Happy to help. Do you have a part number, or can you tell me the manufacturer and what the part does?"
+          : `Happy to help. Which ${noun} are you looking for? A name, model or SKU helps, or just describe what you need.`
+        : noun === "part"
+          ? "No problem. Even a partial number, the manufacturer, or what it controls is enough for me to start."
+          : "No problem. Even a rough description of what you need is enough for me to start.",
     };
   }
 
   for (const item of s.items) {
     if (!item.partNumber && !item.partAsked) {
       item.partAsked = true;
-      const kind = item.description || "part";
+      const kind = item.description || noun;
       return {
         key: "part",
-        text: `Do you have a specific catalog or part number, or are you looking for a particular type of ${kind.replace(/^\S+\s(?=PLC|HMI|Drive|Servo)/, "")}? Even a partial number or nameplate model helps.`,
+        text:
+          noun === "part"
+            ? `Do you have a specific catalog or part number, or are you looking for a particular type of ${kind.replace(/^\S+\s(?=PLC|HMI|Drive|Servo)/, "")}? Even a partial number or nameplate model helps.`
+            : `Do you have a specific ${noun} in mind, or are you looking for a particular type of ${kind}? A name, model or SKU helps.`,
       };
     }
   }
@@ -195,14 +225,14 @@ function nextQuestion(s: Session, ex: Extracted): Question | null {
       const many = s.items.length > 1;
       return {
         key: "qty",
-        text: many ? `How many of ${shortLabel(item)} do you need?` : "How many units are you looking for?",
+        text: many ? `How many of ${shortLabel(item)} do you need?` : `How many ${noun}s are you looking for?`,
       };
     }
   }
 
   const needsContact = !s.customer.email || !s.customer.name;
   const conditionKnown = s.items.some((i) => i.condition);
-  if (s.items.length && !conditionKnown && !s.asked.condition && needsContact) {
+  if (noun === "part" && s.items.length && !conditionKnown && !s.asked.condition && needsContact) {
     return {
       key: "condition",
       text: "Do you have a preference on condition, like new, new surplus or refurbished, or should we quote what's available?",
@@ -242,15 +272,24 @@ function nextQuestion(s: Session, ex: Extracted): Question | null {
 
 /* ------------------------------ the turn ------------------------------ */
 
-const CHIPS: Record<string, { text: string; replacement?: boolean }> = {
-  "find a part": { text: "Happy to help. Do you have a part number, or can you tell me the manufacturer and what the part does?" },
-  "request a quote": { text: "Happy to get that quoted. Which part or parts do you need, and how many?" },
-  "find a replacement": {
-    text: "Sure. What's the part number you need to replace? If it's discontinued or you only have a model name, give me the manufacturer and whatever is on the nameplate.",
-    replacement: true,
-  },
-  "check availability": { text: "Which part number should I check? I'll tell you exactly what I can and can't verify." },
-};
+function chipsFor(company: CompanyProfile): Record<string, { text: string; replacement?: boolean }> {
+  const noun = company.itemNoun || "product";
+  const idAsk = noun === "part" ? "part number" : `${noun} name, model or SKU`;
+  return {
+    [`find a ${noun}`]: {
+      text:
+        noun === "part"
+          ? "Happy to help. Do you have a part number, or can you tell me the manufacturer and what the part does?"
+          : `Happy to help. Which ${noun} are you looking for? A name, model or SKU helps, or just describe what you need.`,
+    },
+    "request a quote": { text: `Happy to get that quoted. Which ${noun} or ${noun}s do you need, and how many?` },
+    "find a replacement": {
+      text: `Sure. What's the ${idAsk} you need to replace? If it's discontinued or you only have a model name, give me whatever details you have.`,
+      replacement: true,
+    },
+    "check availability": { text: `Which ${idAsk} should I check? I'll tell you exactly what I can and can't verify.` },
+  };
+}
 
 function applyContact(s: Session, ex: Extracted): boolean {
   let changed = false;
@@ -281,7 +320,9 @@ export async function step(s: Session, raw: string): Promise<StepResult> {
   const hadLeadAlready = Boolean(s.leadId);
   let changed = false;
 
-  const chip = CHIPS[text.toLowerCase().replace(/[.!]+$/, "")];
+  const company = sessionCompany(s);
+  const chipKey = text.toLowerCase().replace(/[.!]+$/, "");
+  const chip = chipsFor(company)[chipKey] || (chipKey.startsWith("find a ") ? chipsFor(company)[`find a ${company.itemNoun}`] : undefined);
   if (chip) {
     if (chip.replacement) s.replacementIntent = true;
     bump(s, "part");
@@ -309,7 +350,7 @@ export async function step(s: Session, raw: string): Promise<StepResult> {
     item.partNumber = pn;
     item.manufacturer = manufacturer || item.manufacturer;
     item.replacement = ex.replacement || s.replacementIntent || item.replacement;
-    item.lookup = await searchInventory({ partNumber: pn, manufacturer: item.manufacturer });
+    item.lookup = await searchInventory({ partNumber: pn, manufacturer: item.manufacturer }, company);
     const top = item.lookup.products[0];
     if (item.lookup.matchType === "exact" && top) {
       item.manufacturer = top.manufacturer;
@@ -336,7 +377,7 @@ export async function step(s: Session, raw: string): Promise<StepResult> {
     item.manufacturer = mfr || item.manufacturer;
     item.description = desc;
     item.replacement = ex.replacement || s.replacementIntent || item.replacement;
-    item.lookup = await searchInventory({ manufacturer: item.manufacturer, text });
+    item.lookup = await searchInventory({ manufacturer: item.manufacturer, text }, company);
     if (!pending) s.items.push(item);
     newItems.push(item);
   } else if (
@@ -352,7 +393,7 @@ export async function step(s: Session, raw: string): Promise<StepResult> {
   ) {
     // Free-text description we can't classify. Keep it, search on it, never guess.
     const item: RequestItem = { id: id(), description: text.slice(0, 120), replacement: s.replacementIntent };
-    item.lookup = await searchInventory({ text });
+    item.lookup = await searchInventory({ text }, company);
     s.items.push(item);
     newItems.push(item);
   }
@@ -389,7 +430,7 @@ export async function step(s: Session, raw: string): Promise<StepResult> {
 
   // Acknowledgements for new items.
   for (const item of newItems) {
-    const a = itemAcknowledgement(item);
+    const a = itemAcknowledgement(item, company);
     acks.push(a.text);
     cards.push(...a.cards);
     if (item.quantity) {
@@ -448,7 +489,7 @@ export async function step(s: Session, raw: string): Promise<StepResult> {
   if (acks.length) replies.push({ text: acks.join(" "), cards: cards.length ? cards : undefined });
   else
     replies.push({
-      text: "I want to point you at the right part. Could you give me a part number, or the manufacturer and what it does? If you'd rather talk to a person, say \"talk to sales\" and I'll route you.",
+      text: `I want to point you at the right ${company.itemNoun}. Could you give me a ${company.itemNoun === "part" ? "part number, or the manufacturer and what it does" : "name, model or description of what you need"}? If you'd rather talk to a person, say "talk to sales" and I'll route you.`,
     });
   return { replies, ready: false, changed };
 }

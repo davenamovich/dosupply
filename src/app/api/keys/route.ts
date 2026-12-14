@@ -182,7 +182,7 @@ async function probeExaKey(
     const res = await fetch("https://api.exa.ai/search", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-api-key": key },
-      body: JSON.stringify({ query: "DO Supply industrial automation parts", numResults: 1 }),
+      body: JSON.stringify({ query: "example company", numResults: 1 }),
       signal: controller.signal,
       cache: "no-store",
     });

@@ -1,5 +1,10 @@
+import { isPreset, type CompanyProfile } from "@/lib/company";
+
 /**
- * Demonstration datasets for the DO Supply × Plunder & Riffle engine demo.
+ * Demonstration datasets for the engine demo. The datasets below are the
+ * DO Supply example preset's; exampleTopics() derives equivalent starting
+ * points from any other company's profile so the modules never suggest
+ * another company's products.
  *
  * IMPORTANT INTEGRITY RULE (enforced across the UI):
  * Anything sourced from this file is labeled "DEMONSTRATION" in the UI.
@@ -226,6 +231,26 @@ export const SAMPLE_REVIEWS = [
     themes: ["availability clarity", "communication gap"],
   },
 ];
+
+/**
+ * Starting topics for the modules: the preset's verified platforms, or —
+ * for any other company — its own offerings, falling back to generic
+ * prompts in its name. Never another company's catalog.
+ */
+export function exampleTopics(company: CompanyProfile): string[] {
+  if (isPreset(company)) return VERIFIED_PRODUCT_EXAMPLES;
+  const fromOfferings = company.offerings
+    .split(/[,;\n]/)
+    .map((t) => t.trim().replace(/\.$/, ""))
+    .filter((t) => t.length >= 3 && t.length <= 70)
+    .slice(0, 6);
+  if (fromOfferings.length) return fromOfferings;
+  return [
+    `${company.name}'s flagship ${company.itemNoun}`,
+    `A question ${company.audience || "customers"} ask ${company.name}`,
+    `${company.name} company announcement`,
+  ];
+}
 
 export const VERIFIED_PRODUCT_EXAMPLES = [
   "Allen-Bradley ControlLogix",

@@ -4,6 +4,9 @@ import Image from "next/image";
 import { motion } from "framer-motion";
 import { Camera } from "lucide-react";
 import { SectionHeading } from "./section-heading";
+import { useCompany } from "@/components/company/company-provider";
+import { isPreset } from "@/lib/company";
+import { exampleTopics } from "@/lib/demo-content";
 
 const SHOTS = [
   {
@@ -42,6 +45,17 @@ const SHOTS = [
  * presented as actual DO Supply catalog photography.
  */
 export default function ProductGallery() {
+  const { company } = useCompany();
+  const preset = isPreset(company);
+  const shots = preset
+    ? SHOTS
+    : exampleTopics(company).slice(0, 4).map((topic, i) => ({
+        src: "",
+        title: topic,
+        caption: `Content concepts for ${company.name}, generated from its own profile`,
+        span: SHOTS[i].span,
+        h: SHOTS[i].h,
+      }));
   return (
     <section className="relative py-20 sm:py-24">
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -61,7 +75,7 @@ export default function ProductGallery() {
         />
 
         <div className="mt-12 grid auto-rows-min grid-cols-1 gap-4 md:grid-cols-4">
-          {SHOTS.map((s, i) => (
+          {shots.map((s, i) => (
             <motion.figure
               key={s.src}
               initial={{ opacity: 0, y: 24 }}
@@ -70,7 +84,8 @@ export default function ProductGallery() {
               transition={{ delay: i * 0.09, duration: 0.5 }}
               className={`lift group relative overflow-hidden rounded-2xl border border-white/10 ${s.span}`}
             >
-              <div className={`relative ${s.h} w-full`}>
+              <div className={`relative ${s.h} w-full bg-gradient-to-br from-amber-400/15 via-white/5 to-teal-400/10`}>
+                {s.src && (
                 <Image
                   src={s.src}
                   alt={`${s.title} — AI-generated concept photography`}
@@ -78,6 +93,7 @@ export default function ProductGallery() {
                   sizes="(max-width: 768px) 100vw, 50vw"
                   className="object-cover transition-transform duration-700 group-hover:scale-105"
                 />
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
               </div>
               <figcaption className="absolute inset-x-0 bottom-0 p-4">
