@@ -1,4 +1,5 @@
 import { mkdir, readFile, rename, writeFile } from "fs/promises";
+import { tmpdir } from "os";
 import path from "path";
 import type { Lead, Session, TelegramChat } from "./types";
 
@@ -17,8 +18,15 @@ import type { Lead, Session, TelegramChat } from "./types";
 
 type Shape = { leads: Lead[]; sessions: Session[]; telegramChats: TelegramChat[] };
 
-// SALES_DATA_DIR lets a mounted volume (e.g. /data on Railway) hold the leads file.
-const FILE = path.join(process.env.SALES_DATA_DIR?.trim() || path.join(process.cwd(), "db"), "sales-leads.json");
+// SALES_DATA_DIR lets a mounted volume (e.g. /data on Railway) hold the leads
+// file. On Vercel the deployment directory is read-only, so fall back to
+// /tmp: sessions work, but leads are ephemeral per instance there — point
+// SALES_DATA_DIR at durable storage (or swap this module for a database)
+// before relying on them.
+const DATA_DIR =
+  process.env.SALES_DATA_DIR?.trim() ||
+  (process.env.VERCEL ? path.join(tmpdir(), "dosupply-db") : path.join(process.cwd(), "db"));
+const FILE = path.join(DATA_DIR, "sales-leads.json");
 const MAX_SESSIONS = 500;
 
 let queue: Promise<unknown> = Promise.resolve();

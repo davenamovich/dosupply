@@ -1,4 +1,5 @@
-import { readFile, writeFile, chmod } from "fs/promises";
+import { mkdir, readFile, writeFile, chmod } from "fs/promises";
+import { tmpdir } from "os";
 import path from "path";
 
 /**
@@ -12,7 +13,11 @@ import path from "path";
 
 export type ServiceKey = "plunder_riffle" | "exa";
 
-const STORE_PATH = path.join(process.cwd(), "db", "runtime-keys.json");
+// On Vercel the deployment directory is read-only; /tmp works but is
+// ephemeral per instance, so env vars are the durable key source there.
+const STORE_PATH = process.env.VERCEL
+  ? path.join(tmpdir(), "dosupply-db", "runtime-keys.json")
+  : path.join(process.cwd(), "db", "runtime-keys.json");
 const SERVICES: ServiceKey[] = ["plunder_riffle", "exa"];
 
 type KeyEntry = { value: string; setAt: string };
@@ -41,6 +46,7 @@ async function readStore(): Promise<StoreShape> {
 async function writeStore(data: StoreShape): Promise<void> {
   const body = JSON.stringify(data, null, 2);
   try {
+    await mkdir(path.dirname(STORE_PATH), { recursive: true });
     await writeFile(STORE_PATH, body, { mode: 0o600 });
     await chmod(STORE_PATH, 0o600).catch(() => {});
     cache = { data, at: Date.now() };
